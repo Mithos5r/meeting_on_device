@@ -68,3 +68,5 @@
 	</array>
 </dict>
 </plist>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This app needs microphone access to record meetings for local transcription</string>
