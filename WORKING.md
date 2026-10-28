@@ -78,3 +78,15 @@ Polish and permissions:
 - Added iOS microphone usage description
 - Code formatted and analyzed
 - 10 info warnings remain (deprecated withOpacity - Flutter 3.32+ API change, non-blocking)
+
+## Regla: Revisar diseño antes de cambios visuales
+Antes de modificar CUALQUIER elemento visual (colores, layout, iconos, tipografía, espaciados, componentes):
+1. Buscar el diseño correspondiente en `docs/design/<nombre_pantalla>/code.html` y `docs/design/<nombre_pantalla>/screen.png`
+2. Comparar con la implementación actual
+3. Indicar explícitamente qué archivo de diseño se ha revisado (ruta completa)
+4. Si NO existe un diseño para ese elemento/componente concreto -> NO inventar iconos con variantes `FILL` complejas. Usar fallbacks con iconos Material estándar.
+   - Para escudos/protección: `Icons.shield_outlined` o `Icons.security`
+   - Para candados: `Icons.lock_outline`
+   - Para verificado: `Icons.verified_user`
+   - Si el diseño pide `MaterialSymbolsOutlined` con `FILL` y no está disponible en Flutter, usar la variante `outlined` equivalente o cambiar a un icono Material estándar.
+5. Aplicar solo lo que exista en el diseño revisado. Si hay ambigüedad, preguntar antes de implementar.
