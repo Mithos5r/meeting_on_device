@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 enum AppButtonVariant { primary, secondary, success }
@@ -103,7 +104,7 @@ class AppButton extends StatelessWidget {
         return BorderSide.none;
       case AppButtonVariant.secondary:
         return BorderSide(
-          color: AppColors.intelligenceLilac.withOpacity(0.2),
+          color: AppColors.intelligenceLilac.withValues(alpha: 0.2),
         );
     }
   }

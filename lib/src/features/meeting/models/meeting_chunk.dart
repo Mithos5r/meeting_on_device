@@ -41,9 +41,7 @@ class MeetingChunk {
     );
   }
 
-  MeetingChunk copyWith({
-    String? transcript,
-  }) {
+  MeetingChunk copyWith({String? transcript}) {
     return MeetingChunk(
       id: id,
       meetingId: meetingId,

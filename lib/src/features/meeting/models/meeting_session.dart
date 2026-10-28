@@ -53,11 +53,13 @@ class MeetingSession {
       language: json['language'] ?? 'auto',
       fullTranscript: json['fullTranscript'],
       summary: json['summary'],
-      actionItems: (json['actionItems'] as List?)
+      actionItems:
+          (json['actionItems'] as List?)
               ?.map((e) => ActionItem.fromJson(e))
               .toList() ??
           [],
-      speakerSegments: (json['speakerSegments'] as List?)
+      speakerSegments:
+          (json['speakerSegments'] as List?)
               ?.map((e) => SpeakerSegment.fromJson(e))
               .toList() ??
           [],
@@ -133,16 +135,16 @@ class ActionItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'description': description,
-        'completed': completed,
-      };
+    'id': id,
+    'description': description,
+    'completed': completed,
+  };
 
   factory ActionItem.fromJson(Map<String, dynamic> json) => ActionItem(
-        id: json['id'],
-        description: json['description'],
-        completed: json['completed'] ?? false,
-      );
+    id: json['id'],
+    description: json['description'],
+    completed: json['completed'] ?? false,
+  );
 }
 
 class SpeakerSegment {
@@ -159,16 +161,16 @@ class SpeakerSegment {
   });
 
   Map<String, dynamic> toJson() => {
-        'speakerId': speakerId,
-        'text': text,
-        'startTimeMs': startTimeMs,
-        'endTimeMs': endTimeMs,
-      };
+    'speakerId': speakerId,
+    'text': text,
+    'startTimeMs': startTimeMs,
+    'endTimeMs': endTimeMs,
+  };
 
   factory SpeakerSegment.fromJson(Map<String, dynamic> json) => SpeakerSegment(
-        speakerId: json['speakerId'],
-        text: json['text'],
-        startTimeMs: json['startTimeMs'],
-        endTimeMs: json['endTimeMs'],
-      );
+    speakerId: json['speakerId'],
+    text: json['text'],
+    startTimeMs: json['startTimeMs'],
+    endTimeMs: json['endTimeMs'],
+  );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 class EmptyState extends StatelessWidget {
@@ -29,11 +30,7 @@ class EmptyState extends StatelessWidget {
                 color: AppColors.surfaceContainerHigh,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                size: 48,
-                color: AppColors.textSecondary,
-              ),
+              child: Icon(icon, size: 48, color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.spaceLg),
             Text(

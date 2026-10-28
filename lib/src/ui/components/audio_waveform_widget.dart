@@ -1,5 +1,7 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 class AudioWaveformWidget extends StatefulWidget {
@@ -57,10 +59,7 @@ class WaveformPainter extends CustomPainter {
   final double animationValue;
   final Random random;
 
-  WaveformPainter({
-    required this.animationValue,
-    required this.random,
-  });
+  WaveformPainter({required this.animationValue, required this.random});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -80,9 +79,9 @@ class WaveformPainter extends CustomPainter {
       final x = i * (barWidth + barGap);
       final baseHeight = size.height * 0.3;
       final variation = random.nextDouble() * size.height * 0.4;
-      final animatedHeight = baseHeight +
-          variation * (0.5 + animationValue * 0.5);
-      
+      final animatedHeight =
+          baseHeight + variation * (0.5 + animationValue * 0.5);
+
       final rect = RRect.fromRectAndRadius(
         Rect.fromLTWH(
           x,
@@ -92,7 +91,7 @@ class WaveformPainter extends CustomPainter {
         ),
         const Radius.circular(barWidth / 2),
       );
-      
+
       canvas.drawRRect(rect, paint);
     }
   }

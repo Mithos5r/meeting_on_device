@@ -57,17 +57,17 @@ class AppColors {
   static const Color primaryCoreHover = Color(0xFF1D4ED8);
   static const Color intelligenceLilac = Color(0xFF8B5CF6);
   static const Color airGappedGreen = Color(0xFF10B981);
-  
+
   static const Color backgroundMuted = Color(0xFFF8FAFC);
   static const Color surfaceWhite = Color(0xFFFFFFFF);
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF64748B);
-  
+
   static const Color lilacBg = Color(0xFFF5F3FF);
   static const Color greenBg = Color(0xFFECFDF5);
   static const Color blueBg = Color(0xFFEFF6FF);
   static const Color borderLight = Color(0xFFE2E8F0);
-  
+
   static const Color inverseSurface = Color(0xFF283044);
   static const Color inverseOnSurface = Color(0xFFEEF0FF);
   static const Color surfaceTint = Color(0xFF0053DB);

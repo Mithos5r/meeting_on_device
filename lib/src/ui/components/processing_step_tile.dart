@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 enum ProcessingStepStatus { pending, inProgress, completed }
@@ -30,7 +31,9 @@ class ProcessingStepTile extends StatelessWidget {
                 Expanded(
                   child: Container(
                     width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+                    margin: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.spaceXs,
+                    ),
                     color: status == ProcessingStepStatus.completed
                         ? AppColors.airGappedGreen
                         : AppColors.outlineVariant,
@@ -41,9 +44,7 @@ class ProcessingStepTile extends StatelessWidget {
           const SizedBox(width: AppSpacing.spaceMd),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(
-                bottom: isLast ? 0 : AppSpacing.spaceLg,
-              ),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.spaceLg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -128,11 +129,7 @@ class ProcessingStepTile extends StatelessWidget {
             shape: BoxShape.circle,
             color: AppColors.airGappedGreen,
           ),
-          child: const Icon(
-            Icons.check,
-            color: Colors.white,
-            size: 18,
-          ),
+          child: const Icon(Icons.check, color: Colors.white, size: 18),
         );
     }
   }

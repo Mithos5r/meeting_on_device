@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 enum ModelDownloadStatus { pending, downloading, ready, error }
@@ -29,7 +30,7 @@ class ModelDownloadCard extends StatelessWidget {
         border: Border.all(color: AppColors.borderLight),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 3,
             offset: const Offset(0, 1),
           ),
@@ -148,11 +149,7 @@ class ModelDownloadCard extends StatelessWidget {
             color: AppColors.errorContainer,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            Icons.error_outline,
-            color: AppColors.error,
-            size: 20,
-          ),
+          child: Icon(Icons.error_outline, color: AppColors.error, size: 20),
         );
     }
   }

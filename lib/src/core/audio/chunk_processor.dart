@@ -32,32 +32,36 @@ class ChunkProcessor {
   Future<List<ChunkInfo>> processAudioFile(String audioPath) async {
     final file = File(audioPath);
     final bytes = await file.readAsBytes();
-    
+
     final chunks = <ChunkInfo>[];
     int offset = 0;
     int chunkIndex = 0;
-    
+
     while (offset < bytes.length) {
       final endOffset = (offset + chunkSizeBytes).clamp(0, bytes.length);
       final chunkBytes = bytes.sublist(offset, endOffset);
-      
+
       if (chunkBytes.isNotEmpty) {
-        chunks.add(ChunkInfo(
-          index: chunkIndex,
-          startOffset: offset,
-          endOffset: endOffset,
-          data: Uint8List.fromList(chunkBytes),
-          startTimeMs: (offset / (sampleRate * bytesPerSample) * 1000).toInt(),
-          endTimeMs: (endOffset / (sampleRate * bytesPerSample) * 1000).toInt(),
-        ));
+        chunks.add(
+          ChunkInfo(
+            index: chunkIndex,
+            startOffset: offset,
+            endOffset: endOffset,
+            data: Uint8List.fromList(chunkBytes),
+            startTimeMs: (offset / (sampleRate * bytesPerSample) * 1000)
+                .toInt(),
+            endTimeMs: (endOffset / (sampleRate * bytesPerSample) * 1000)
+                .toInt(),
+          ),
+        );
         chunkIndex++;
       }
-      
+
       // Move forward by chunk size minus overlap
       if (endOffset >= bytes.length) break;
       offset += chunkSizeBytes - overlapSizeBytes;
     }
-    
+
     return chunks;
   }
 }

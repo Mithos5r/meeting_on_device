@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 enum ChatBubbleType { user, ai }
@@ -38,8 +39,8 @@ class ChatBubble extends StatelessWidget {
           ),
           border: Border.all(
             color: isUser
-                ? AppColors.primaryCore.withOpacity(0.2)
-                : AppColors.intelligenceLilac.withOpacity(0.2),
+                ? AppColors.primaryCore.withValues(alpha: 0.2)
+                : AppColors.intelligenceLilac.withValues(alpha: 0.2),
           ),
         ),
         child: Column(

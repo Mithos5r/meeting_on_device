@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
@@ -49,8 +50,8 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                 status: whisperReady
                     ? ModelDownloadStatus.ready
                     : isDownloading
-                        ? ModelDownloadStatus.downloading
-                        : ModelDownloadStatus.pending,
+                    ? ModelDownloadStatus.downloading
+                    : ModelDownloadStatus.pending,
                 progress: whisperReady ? 1.0 : 0.3,
                 sizeText: whisperReady ? '39 MB / 39 MB' : '12 MB / 39 MB',
               ),
