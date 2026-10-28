@@ -60,3 +60,11 @@
 - [ ] 9.4 Add loading indicators
 - [ ] 9.5 Test app structure
 - [ ] 9.6 Final documentation update
+
+## Phase 10: UI Redesign to match exact designs (Current)
+- [ ] 10.1 Create onboarding storage and provider
+- [ ] 10.2 Update router with first-run redirect
+- [ ] 10.3 Redesign PrivacyInfoScreen to match privacy_onboarding design
+- [ ] 10.4 Redesign HomeScreen to match meetings_dashboard design
+- [ ] 10.5 Create/update UI components with icon fallbacks
+- [ ] 10.6 Review and fix all screens for icon compatibility
