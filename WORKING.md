@@ -53,3 +53,13 @@ flutter run
 
 ## Notes
 - Add notes here as we encounter issues or learn things
+
+## Update - Phase 7 (2026-10-28)
+Implemented core functionality:
+- MeetingStorage for local persistence
+- AudioRecorderService using record package
+- SttService with chunk processing (30s windows, 5s overlap)
+- LlmService for meeting analysis and Q&A
+- AiManager for model orchestration
+- PermissionService for microphone permissions
+- Added permission_handler dependency
