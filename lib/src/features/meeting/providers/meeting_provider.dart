@@ -1,19 +1,37 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/meeting_session.dart';
+import '../../../core/storage/meeting_storage.dart';
+
+final meetingStorageProvider = Provider<MeetingStorage>((ref) {
+  return MeetingStorage();
+});
 
 class MeetingNotifier extends StateNotifier<List<MeetingSession>> {
-  MeetingNotifier() : super([]);
+  final MeetingStorage _storage;
 
-  void addMeeting(MeetingSession meeting) {
+  MeetingNotifier(this._storage) : super([]) {
+    loadMeetings();
+  }
+
+  Future<void> loadMeetings() async {
+    final meetings = await _storage.loadMeetings();
+    state = meetings;
+  }
+
+  Future<void> addMeeting(MeetingSession meeting) async {
     state = [meeting, ...state];
+    await _storage.saveMeeting(meeting);
   }
 
-  void updateMeeting(MeetingSession meeting) {
+  Future<void> updateMeeting(MeetingSession meeting) async {
     state = state.map((m) => m.id == meeting.id ? meeting : m).toList();
+    await _storage.saveMeeting(meeting);
   }
 
-  void removeMeeting(String id) {
+  Future<void> removeMeeting(String id) async {
     state = state.where((m) => m.id != id).toList();
+    await _storage.deleteMeeting(id);
   }
 
   MeetingSession? getMeeting(String id) {
@@ -25,9 +43,11 @@ class MeetingNotifier extends StateNotifier<List<MeetingSession>> {
   }
 }
 
-final meetingProvider = StateNotifierProvider<MeetingNotifier, List<MeetingSession>>((ref) {
-  return MeetingNotifier();
-});
+final meetingProvider =
+    StateNotifierProvider<MeetingNotifier, List<MeetingSession>>((ref) {
+      final storage = ref.watch(meetingStorageProvider);
+      return MeetingNotifier(storage);
+    });
 
 final currentMeetingProvider = StateProvider<MeetingSession?>((ref) => null);
 
