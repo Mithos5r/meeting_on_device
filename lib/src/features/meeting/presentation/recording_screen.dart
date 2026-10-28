@@ -1,0 +1,157 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../../ui/theme/theme.dart';
+import '../../../ui/components/components.dart';
+import '../../../core/router/app_router.dart';
+
+class RecordingScreen extends StatefulWidget {
+  const RecordingScreen({super.key});
+
+  @override
+  State<RecordingScreen> createState() => _RecordingScreenState();
+}
+
+class _RecordingScreenState extends State<RecordingScreen> {
+  Timer? _timer;
+  int _seconds = 0;
+  bool _isPaused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WakelockPlus.enable();
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WakelockPlus.disable();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!_isPaused) {
+        setState(() {
+          _seconds++;
+        });
+      }
+    });
+  }
+
+  String get _formattedTime {
+    final hours = _seconds ~/ 3600;
+    final minutes = (_seconds % 3600) ~/ 60;
+    final secs = _seconds % 60;
+    return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: AppColors.textPrimary),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          'New Meeting',
+          style: AppTypography.headlineSm.copyWith(
+            color: AppColors.textPrimary,
+          ),
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: AppSpacing.paddingMd),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.spaceMd,
+              vertical: AppSpacing.spaceXs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRounded.borderRadiusFull,
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: Text(
+              'Auto-detect',
+              style: AppTypography.labelMd.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(AppSpacing.paddingMd),
+        child: Column(
+          children: [
+            const SizedBox(height: AppSpacing.spaceLg),
+            Text(
+              _formattedTime,
+              style: AppTypography.displayLg.copyWith(
+                color: AppColors.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceXl),
+            const Expanded(
+              child: Center(
+                child: AudioWaveformWidget(
+                  isAnimating: true,
+                  height: 150,
+                ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.paddingMd),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceWhite,
+                borderRadius: AppRounded.borderRadiusXl,
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Text(
+                'Listening...',
+                style: AppTypography.bodyMd.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceLg),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    text: _isPaused ? 'Resume' : 'Pause',
+                    variant: AppButtonVariant.secondary,
+                    icon: _isPaused ? Icons.play_arrow : Icons.pause,
+                    onPressed: () {
+                      setState(() {
+                        _isPaused = !_isPaused;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.spaceMd),
+                Expanded(
+                  child: AppButton(
+                    text: 'Stop & Process',
+                    variant: AppButtonVariant.primary,
+                    icon: Icons.stop,
+                    onPressed: () => context.push(AppRouter.processing),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.spaceMd),
+          ],
+        ),
+      ),
+    );
+  }
+}
