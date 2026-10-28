@@ -90,3 +90,11 @@ Antes de modificar CUALQUIER elemento visual (colores, layout, iconos, tipograf�
    - Para verificado: `Icons.verified_user`
    - Si el diseño pide `MaterialSymbolsOutlined` con `FILL` y no está disponible en Flutter, usar la variante `outlined` equivalente o cambiar a un icono Material estándar.
 5. Aplicar solo lo que exista en el diseño revisado. Si hay ambigüedad, preguntar antes de implementar.
+
+## Update - Phase 10 (2026-10-28)
+UI redesigned to match exact designs:
+- Reviewed docs/design/privacy_onboarding/code.html and docs/design/meetings_dashboard/code.html
+- Redesigned PrivacyInfoScreen with hero shield, gradients, guarantee cards, hardware notice, strict isolation badge
+- Redesigned HomeScreen with header logo/badge, offline banner, search with filter, detailed meeting cards
+- Created onboarding storage and provider
+- Used Material icon fallbacks (shield_outlined, lock_outline, etc.) as per design review rule
