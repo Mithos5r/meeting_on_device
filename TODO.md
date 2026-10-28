@@ -43,3 +43,12 @@
 - [ ] 7.4 Implement model download logic
 - [ ] 7.5 Connect UI to real functionality
 - [ ] 7.6 Add permissions handling
+
+## Phase 8: UI Integration & Polish (Current)
+- [ ] 8.1 Connect RecordingScreen to AudioRecorderService
+- [ ] 8.2 Connect HomeScreen to MeetingStorage/Providers
+- [ ] 8.3 Connect ProcessingScreen to actual pipeline
+- [ ] 8.4 Connect MeetingDetailScreen to real data
+- [ ] 8.5 Update providers to use storage
+- [ ] 8.6 Add error handling and loading states
+- [ ] 8.7 Update UI to use real data flow
