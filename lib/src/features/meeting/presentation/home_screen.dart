@@ -346,7 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.secondaryFixed,
+                          color: AppColors.lilacBg,
                           borderRadius: AppRounded.borderRadiusFull,
                         ),
                         child: Row(
@@ -355,7 +355,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             Icon(
                               Icons.language,
                               size: 11,
-                              color: AppColors.onSecondaryFixed,
+                              color: AppColors.intelligenceLilac,
                             ),
                             const SizedBox(width: 2),
                             Text(
@@ -363,7 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ? 'Auto'
                                   : meeting.language,
                               style: AppTypography.labelSm.copyWith(
-                                color: AppColors.onSecondaryFixed,
+                                color: AppColors.intelligenceLilac,
                               ),
                             ),
                           ],
@@ -391,22 +391,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryFixed,
+                    color: AppColors.blueBg,
                     borderRadius: AppRounded.borderRadiusSm,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.bolt,
-                        size: 12,
-                        color: AppColors.onPrimaryFixed,
-                      ),
+                      Icon(Icons.bolt, size: 12, color: AppColors.primaryCore),
                       const SizedBox(width: 2),
                       Text(
                         'Whisper-S + LiteRT',
                         style: AppTypography.labelSm.copyWith(
-                          color: AppColors.onPrimaryFixed,
+                          color: AppColors.primaryCore,
                         ),
                       ),
                     ],
@@ -463,7 +459,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.secondaryFixed,
+                    color: AppColors.lilacBg,
                     borderRadius: AppRounded.borderRadiusFull,
                   ),
                   child: Row(
