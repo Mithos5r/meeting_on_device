@@ -89,7 +89,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     );
   }
 
-  Widget _buildSummaryTab(meeting) {
+  Widget _buildSummaryTab(dynamic meeting) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.paddingMd),
       child: Column(
@@ -109,7 +109,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
               color: AppColors.lilacBg,
               borderRadius: AppRounded.borderRadiusXl,
               border: Border.all(
-                color: AppColors.intelligenceLilac.withOpacity(0.15),
+                color: AppColors.intelligenceLilac.withValues(alpha: 0.15),
               ),
             ),
             child: Text(
@@ -158,7 +158,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
         color: AppColors.lilacBg,
         borderRadius: AppRounded.borderRadiusXl,
         border: Border.all(
-          color: AppColors.intelligenceLilac.withOpacity(0.15),
+          color: AppColors.intelligenceLilac.withValues(alpha: 0.15),
         ),
       ),
       child: Column(
@@ -194,7 +194,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     );
   }
 
-  Widget _buildChatTab(meeting) {
+  Widget _buildChatTab(dynamic meeting) {
     return Column(
       children: [
         Expanded(
