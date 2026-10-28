@@ -1,0 +1,55 @@
+# Working Guidelines
+
+## Project Context
+Local AI Meeting App - Flutter app for 100% offline meeting recording, transcription, and AI processing.
+
+## Development Principles
+1. **Local-first**: All processing must happen on-device, no network calls for transcription/summarization
+2. **Follow the design system**: Use tokens from `lib/src/ui/theme/` consistently
+3. **Clean Architecture**: Follow the structure specified in docs/resume.md
+4. **Code quality**: Always format and analyze after changes
+5. **Incremental commits**: Commit after each logical unit of work
+6. **Documentation**: Keep this file and TODO.md updated
+
+## Workflow
+1. Read relevant docs and existing code before starting
+2. Plan the implementation
+3. Make changes
+4. Run `dart format .`
+5. Run `flutter analyze`
+6. Fix any issues
+7. Commit with descriptive message
+8. Update TODO.md and WORKING.md
+
+## Commands
+```bash
+# Format code
+dart format .
+
+# Analyze code
+flutter analyze
+
+# Get dependencies
+flutter pub get
+
+# Run app
+flutter run
+```
+
+## Git Workflow
+- Initialize repo if not exists
+- Make atomic commits per feature/component
+- Commit messages should be clear and descriptive
+
+## Package Management
+- Use latest stable versions when no conflicts
+- Check pubspec.lock for current versions
+- If conflicts arise, evaluate and document in commit/notes
+
+## Design System Reference
+- Colors: See docs/design/DESIGN.md
+- Components: See docs/design/design_desc.md
+- Full structure: See docs/resume.md
+
+## Notes
+- Add notes here as we encounter issues or learn things
