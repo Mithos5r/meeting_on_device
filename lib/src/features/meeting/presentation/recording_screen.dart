@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../ui/theme/theme.dart';
@@ -31,35 +32,101 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   void initState() {
     super.initState();
     WakelockPlus.enable();
-    _startRecording();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startRecording();
+    });
     _startTimer();
   }
 
   Future<void> _startRecording() async {
-    final hasPermission = await PermissionService.instance
-        .hasMicrophonePermission();
-    if (!hasPermission) {
-      final granted = await PermissionService.instance
-          .requestMicrophonePermission();
-      if (!granted && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microphone permission required')),
-        );
-        context.pop();
-        return;
-      }
+    if (!mounted) return;
+
+    PermissionStatus status = await Permission.microphone.status;
+
+    if (!status.isGranted) {
+      status = await Permission.microphone.request();
     }
 
-    _recordingFileName = 'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
-    try {
-      await _recorder.startRecording(_recordingFileName!);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to start recording: $e')),
-        );
+    if (!mounted) return;
+
+    if (status.isGranted) {
+      _recordingFileName =
+          'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
+      try {
+        await _recorder.startRecording(_recordingFileName!);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to start recording: $e')),
+          );
+        }
       }
+      return;
     }
+
+    if (status.isPermanentlyDenied) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Microphone permission required'),
+          content: const Text(
+            'Microphone access has been permanently denied. Please enable it in Settings to record meetings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                context.pop();
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                PermissionService.instance.openSettings();
+                context.pop();
+              },
+              child: const Text('Open Settings'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    if (status.isDenied) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Microphone permission required'),
+          content: const Text(
+            'This app needs microphone access to record meetings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                context.pop();
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _startRecording();
+              },
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Microphone permission required')),
+    );
+    context.pop();
   }
 
   @override
