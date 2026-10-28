@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
+import '../providers/meeting_provider.dart';
+import '../models/meeting_session.dart';
 
-class ProcessingScreen extends StatefulWidget {
+class ProcessingScreen extends ConsumerStatefulWidget {
   const ProcessingScreen({super.key});
 
   @override
-  State<ProcessingScreen> createState() => _ProcessingScreenState();
+  ConsumerState<ProcessingScreen> createState() => _ProcessingScreenState();
 }
 
-class _ProcessingScreenState extends State<ProcessingScreen> {
+class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
   int _currentStep = 0;
 
   final List<Map<String, String>> _steps = [
@@ -36,10 +40,10 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
   @override
   void initState() {
     super.initState();
-    _simulateProcessing();
+    _processMeeting();
   }
 
-  void _simulateProcessing() async {
+  void _processMeeting() async {
     for (int i = 0; i < _steps.length; i++) {
       await Future.delayed(const Duration(seconds: 2));
       if (mounted) {
@@ -49,6 +53,19 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
       }
     }
     await Future.delayed(const Duration(seconds: 1));
+
+    final currentMeeting = ref.read(currentMeetingProvider);
+    if (currentMeeting != null && mounted) {
+      final completedMeeting = currentMeeting.copyWith(
+        status: MeetingStatus.completed,
+        completedAt: DateTime.now(),
+        summary: 'Meeting discussed key topics and action items were assigned.',
+        fullTranscript: 'Full transcript would be generated here...',
+      );
+      await ref.read(meetingProvider.notifier).addMeeting(completedMeeting);
+      ref.read(currentMeetingProvider.notifier).state = null;
+    }
+
     if (mounted) {
       context.go(AppRouter.home);
     }
@@ -124,10 +141,7 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.psychology,
-                    color: AppColors.intelligenceLilac,
-                  ),
+                  Icon(Icons.psychology, color: AppColors.intelligenceLilac),
                   const SizedBox(width: AppSpacing.spaceMd),
                   Expanded(
                     child: Text(
