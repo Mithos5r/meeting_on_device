@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
+import '../providers/meeting_provider.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   String selectedFilter = 'All';
 
   @override
   Widget build(BuildContext context) {
+    final meetings = ref.watch(meetingProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -31,7 +36,10 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {},
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined, color: AppColors.textPrimary),
+            icon: const Icon(
+              Icons.settings_outlined,
+              color: AppColors.textPrimary,
+            ),
             onPressed: () {},
           ),
         ],
@@ -54,16 +62,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: AppSpacing.spaceLg),
             Expanded(
-              child: EmptyState(
-                icon: Icons.mic_none,
-                title: 'No meetings yet',
-                description: 'Start your first meeting by tapping the microphone button below',
-                action: AppButton(
-                  text: 'Start Recording',
-                  icon: Icons.mic,
-                  onPressed: () => context.push(AppRouter.recording),
-                ),
-              ),
+              child: meetings.isEmpty
+                  ? EmptyState(
+                      icon: Icons.mic_none,
+                      title: 'No meetings yet',
+                      description: 'Start your first meeting by tapping the microphone button below',
+                      action: AppButton(
+                        text: 'Start Recording',
+                        icon: Icons.mic,
+                        onPressed: () => context.push(AppRouter.recording),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: meetings.length,
+                      itemBuilder: (context, index) {
+                        final meeting = meetings[index];
+                        return MeetingCard(
+                          title: meeting.title,
+                          dateTime: meeting.createdAt,
+                          duration: meeting.durationFormatted,
+                          language: meeting.language == 'auto'
+                              ? 'Auto'
+                              : meeting.language,
+                          preview: meeting.previewSummary,
+                          onTap: () => context.push('/meeting/${meeting.id}'),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
