@@ -7,11 +7,19 @@ final meetingStorageProvider = Provider<MeetingStorage>((ref) {
   return MeetingStorage();
 });
 
-class MeetingNotifier extends StateNotifier<List<MeetingSession>> {
-  final MeetingStorage _storage;
+class MeetingNotifier extends Notifier<List<MeetingSession>> {
+  late final MeetingStorage _storage;
 
-  MeetingNotifier(this._storage) : super([]) {
-    loadMeetings();
+  @override
+  List<MeetingSession> build() {
+    _storage = ref.watch(meetingStorageProvider);
+    _init();
+    return [];
+  }
+
+  Future<void> _init() async {
+    final meetings = await _storage.loadMeetings();
+    state = meetings;
   }
 
   Future<void> loadMeetings() async {
@@ -43,14 +51,42 @@ class MeetingNotifier extends StateNotifier<List<MeetingSession>> {
   }
 }
 
-final meetingProvider =
-    StateNotifierProvider<MeetingNotifier, List<MeetingSession>>((ref) {
-      final storage = ref.watch(meetingStorageProvider);
-      return MeetingNotifier(storage);
-    });
+final meetingProvider = NotifierProvider<MeetingNotifier, List<MeetingSession>>(
+  MeetingNotifier.new,
+);
 
-final currentMeetingProvider = StateProvider<MeetingSession?>((ref) => null);
+class CurrentMeetingNotifier extends Notifier<MeetingSession?> {
+  @override
+  MeetingSession? build() => null;
 
-final recordingStateProvider = StateProvider<bool>((ref) => false);
+  set value(MeetingSession? meeting) => state = meeting;
+}
 
-final processingProgressProvider = StateProvider<double>((ref) => 0.0);
+final currentMeetingProvider =
+    NotifierProvider<CurrentMeetingNotifier, MeetingSession?>(
+      CurrentMeetingNotifier.new,
+    );
+
+class RecordingStateNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+  void setRecording(bool recording) => state = recording;
+}
+
+final recordingStateProvider = NotifierProvider<RecordingStateNotifier, bool>(
+  RecordingStateNotifier.new,
+);
+
+class ProcessingProgressNotifier extends Notifier<double> {
+  @override
+  double build() => 0.0;
+
+  void setProgress(double progress) => state = progress;
+}
+
+final processingProgressProvider =
+    NotifierProvider<ProcessingProgressNotifier, double>(
+      ProcessingProgressNotifier.new,
+    );
