@@ -35,3 +35,11 @@
 - Following Clean Architecture structure
 - All processing must be 100% local/offline
 - Using Private Ambient Intelligence design system
+
+## Phase 7: Core Functionality Implementation (Current)
+- [ ] 7.1 Implement audio recording with record package
+- [ ] 7.2 Implement local storage for meetings (shared_preferences/path_provider)
+- [ ] 7.3 Enhance AI services integration
+- [ ] 7.4 Implement model download logic
+- [ ] 7.5 Connect UI to real functionality
+- [ ] 7.6 Add permissions handling
