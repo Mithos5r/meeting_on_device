@@ -472,13 +472,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Icon(
                         Icons.check_circle,
                         size: 13,
-                        color: AppColors.onSecondaryFixedVariant,
+                        color: AppColors.secondary,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '3 Action items',
                         style: AppTypography.labelSm.copyWith(
-                          color: AppColors.onSecondaryFixedVariant,
+                          color: AppColors.secondary,
                         ),
                       ),
                     ],
