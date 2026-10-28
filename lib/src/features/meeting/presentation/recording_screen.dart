@@ -101,7 +101,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         status: MeetingStatus.processing,
       );
 
-      ref.read(currentMeetingProvider.notifier).state = meeting;
+      ref.read(currentMeetingProvider.notifier).value = meeting;
       if (mounted) {
         context.push(AppRouter.processing);
       }

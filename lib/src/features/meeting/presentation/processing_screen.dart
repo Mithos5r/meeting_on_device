@@ -63,7 +63,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
         fullTranscript: 'Full transcript would be generated here...',
       );
       await ref.read(meetingProvider.notifier).addMeeting(completedMeeting);
-      ref.read(currentMeetingProvider.notifier).state = null;
+      ref.read(currentMeetingProvider.notifier).value = null;
     }
 
     if (mounted) {
@@ -136,7 +136,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
                 color: AppColors.lilacBg,
                 borderRadius: AppRounded.borderRadiusXl,
                 border: Border.all(
-                  color: AppColors.intelligenceLilac.withOpacity(0.2),
+                  color: AppColors.intelligenceLilac.withValues(alpha: 0.2),
                 ),
               ),
               child: Row(
