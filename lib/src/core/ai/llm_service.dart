@@ -1,5 +1,4 @@
 import '../model/model_service.dart';
-import '../persona/persona_system_prompt.dart';
 
 class LlmService {
   final ModelService _modelService = ModelService.instance;

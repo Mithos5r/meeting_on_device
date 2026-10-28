@@ -1,5 +1,5 @@
+// cleaned
 import '../model/model_service.dart';
-import '../model/model_config.dart';
 
 class AiManager {
   static final AiManager instance = AiManager._();
@@ -15,7 +15,6 @@ class AiManager {
     if (_initialized) return;
 
     // Check for Whisper model
-    final whisperInstalled = await _modelService.isModelInstalled();
 
     // For now, we'll work with what we have
     _initialized = true;
