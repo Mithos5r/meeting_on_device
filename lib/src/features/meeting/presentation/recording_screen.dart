@@ -1,34 +1,72 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/audio/audio_recorder.dart';
+import '../../../core/permissions/permission_service.dart';
+import '../providers/meeting_provider.dart';
+import '../models/meeting_session.dart';
 
-class RecordingScreen extends StatefulWidget {
+class RecordingScreen extends ConsumerStatefulWidget {
   const RecordingScreen({super.key});
 
   @override
-  State<RecordingScreen> createState() => _RecordingScreenState();
+  ConsumerState<RecordingScreen> createState() => _RecordingScreenState();
 }
 
-class _RecordingScreenState extends State<RecordingScreen> {
+class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   Timer? _timer;
   int _seconds = 0;
   bool _isPaused = false;
+  final AudioRecorderService _recorder = AudioRecorderService();
+  String? _recordingFileName;
 
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable();
+    _startRecording();
     _startTimer();
+  }
+
+  Future<void> _startRecording() async {
+    final hasPermission = await PermissionService.instance
+        .hasMicrophonePermission();
+    if (!hasPermission) {
+      final granted = await PermissionService.instance
+          .requestMicrophonePermission();
+      if (!granted && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Microphone permission required')),
+        );
+        context.pop();
+        return;
+      }
+    }
+
+    _recordingFileName = 'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
+    try {
+      await _recorder.startRecording(_recordingFileName!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to start recording: $e')),
+        );
+      }
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     WakelockPlus.disable();
+    _recorder.dispose();
     super.dispose();
   }
 
@@ -47,6 +85,27 @@ class _RecordingScreenState extends State<RecordingScreen> {
     final minutes = (_seconds % 3600) ~/ 60;
     final secs = _seconds % 60;
     return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _stopRecording() async {
+    final path = await _recorder.stopRecording();
+    _timer?.cancel();
+
+    if (path != null) {
+      final meeting = MeetingSession(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        title: 'Meeting ${DateTime.now().toString().substring(0, 16)}',
+        createdAt: DateTime.now(),
+        durationMs: _seconds * 1000,
+        language: 'auto',
+        status: MeetingStatus.processing,
+      );
+
+      ref.read(currentMeetingProvider.notifier).state = meeting;
+      if (mounted) {
+        context.push(AppRouter.processing);
+      }
+    }
   }
 
   @override
@@ -100,10 +159,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
             const SizedBox(height: AppSpacing.spaceXl),
             const Expanded(
               child: Center(
-                child: AudioWaveformWidget(
-                  isAnimating: true,
-                  height: 150,
-                ),
+                child: AudioWaveformWidget(isAnimating: true, height: 150),
               ),
             ),
             Container(
@@ -115,7 +171,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
                 border: Border.all(color: AppColors.borderLight),
               ),
               child: Text(
-                'Listening...',
+                _isPaused ? 'Paused' : 'Recording...',
                 style: AppTypography.bodyMd.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -130,7 +186,12 @@ class _RecordingScreenState extends State<RecordingScreen> {
                     text: _isPaused ? 'Resume' : 'Pause',
                     variant: AppButtonVariant.secondary,
                     icon: _isPaused ? Icons.play_arrow : Icons.pause,
-                    onPressed: () {
+                    onPressed: () async {
+                      if (_isPaused) {
+                        await _recorder.resumeRecording();
+                      } else {
+                        await _recorder.pauseRecording();
+                      }
                       setState(() {
                         _isPaused = !_isPaused;
                       });
@@ -143,7 +204,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
                     text: 'Stop & Process',
                     variant: AppButtonVariant.primary,
                     icon: Icons.stop,
-                    onPressed: () => context.push(AppRouter.processing),
+                    onPressed: _stopRecording,
                   ),
                 ),
               ],
