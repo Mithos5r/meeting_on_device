@@ -71,3 +71,10 @@ UI integration complete:
 - ProcessingScreen saves completed meetings to storage
 - MeetingDetailScreen loads real meeting data
 - Providers enhanced with storage persistence
+
+## Update - Phase 9 (2026-10-28)
+Polish and permissions:
+- Added Android permissions (RECORD_AUDIO, storage)
+- Added iOS microphone usage description
+- Code formatted and analyzed
+- 10 info warnings remain (deprecated withOpacity - Flutter 3.32+ API change, non-blocking)
