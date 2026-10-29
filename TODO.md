@@ -25,7 +25,6 @@
 ## Pending
 - [ ] Parse LLM analysis JSON responses (summary/keyPoints/actionItems/speakerSegments currently canned)
 - [ ] Language picker on RecordingScreen (Whisper output language; 'auto' falls back to 'en')
-- [ ] Live/streaming transcription during recording (currently batch after stop)
 - [ ] Evaluate Whisper base int8 (~142 MB) vs Tiny for multilingual accuracy
 - [ ] Add app icons and splash screen
 

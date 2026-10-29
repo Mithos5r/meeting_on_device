@@ -130,6 +130,13 @@ spacing:
   space-xl: 2rem
 ---
 
+> **Canonical-source note**: the per-screen mockups (`docs/design/<screen>/code.html`)
+> are the canonical visual reference. Where this document's prose (e.g. the `rounded`
+> frontmatter scale: xl = 1.5 rem/24 px, or component specs like the 20 px meeting
+> card) disagrees with a mockup, **the mockup wins** — mockups use Tailwind's
+> default radius scale (`rounded-lg` 8 px, `rounded-xl` 12 px, `rounded-2xl` 16 px).
+> The color and typography token values in this frontmatter ARE canonical.
+
 ## Brand & Style
 
 This design system is engineered for zero-trust, completely on-device acoustic intelligence. The core personality rests on three pillars: absolute cryptographic assurance, ambient utility, and editorial clarity. The interface must communicate rigorous local execution without feeling cold, intimidating, or purely cryptographic. It achieves this by balancing technical transparency with serene, frictionless productivity.
