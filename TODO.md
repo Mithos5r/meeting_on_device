@@ -18,13 +18,19 @@
 - [x] Implement model download functionality (LLM + Whisper with progress)
 - [x] Add error handling
 - [x] Add required permissions (Android manifest, iOS Info.plist)
+- [x] Whisper STT integration (flutter_edge_ai_speech, chunked transcription pipeline)
+- [x] Design docs aligned with canonical mockups (design_desc.md + DESIGN.md notes)
+- [x] Parse LLM analysis JSON (tolerant parser: summary/keyPoints/actionItems/speakerSegments)
+- [x] Language picker on RecordingScreen (Whisper codes, persisted, honest 'auto' labelling)
+- [x] UI alignment to mockups: tokens + radii + Inter font + all 8 components
+- [x] UI alignment to mockups: all 6 screens redesigned
+- [x] Bottom tab bar (Meetings/Record/Models/Settings) + Models & Settings screens
+- [x] Functional search/filters on Home; functional Q&A chat + exports on Detail
 
 ## In Progress
 - [ ] Test STT + LLM pipeline on device/simulator
 
 ## Pending
-- [ ] Parse LLM analysis JSON responses (summary/keyPoints/actionItems/speakerSegments currently canned)
-- [ ] Language picker on RecordingScreen (Whisper output language; 'auto' falls back to 'en')
 - [ ] Evaluate Whisper base int8 (~142 MB) vs Tiny for multilingual accuracy
 - [ ] Add app icons and splash screen
 

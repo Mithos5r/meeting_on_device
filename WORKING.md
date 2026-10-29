@@ -65,6 +65,18 @@ Whisper STT integrated end-to-end via flutter_edge_ai_speech 0.5.12:
 - Android minSdk raised to 30 (speech requirement)
 - Design note: model_download_check design says "Whisper Small int8 / 140 MB" but the configured model is Whisper Tiny / 151 MB — UI labels reflect the real model. Whisper base int8 (~142 MB) is the closer multilingual option if more accuracy is needed.
 
+## Update - UI Alignment to Mockups (2026-10-29)
+Full visual pass: every screen now matches its canonical mockup (docs/design/<screen>/code.html — declared canonical over prose in design_desc.md/DESIGN.md):
+- Tokens: AppRounded remapped to mockup Tailwind scale (xl=12, lg=8, md=6); AppColors gained the fixed variants; Inter bundled as assets (400/600/700)
+- All 8 components redesigned per ui_component_kit_design_catalog (+ PulsingDot, WaveformSparkline)
+- RecordingScreen: keep-awake banner, editable title, language pill (Whisper codes; 'auto' outputs English — honestly labelled), waveform card, Note/toast, lilac Pause + Stop controls
+- ProcessingScreen: pipeline lives in ProcessingPipelineNotifier (Riverpod) — "Run in background" and "Cancel" are real; hero card + gradient progress + per-step status chips
+- DownloadCheckScreen: MB-weighted progress, Storage & Performance Profile, bottom-pinned CTA
+- HomeScreen: functional search/filters, real MeetingCard data, "New Recording" pill FAB, bottom tab bar (AppShell via StatefulShellRoute) + Models/Settings screens (no mockup — kept minimal)
+- MeetingDetailScreen: segmented tabs, Key Takeaways/Action Items (tappable, persisted)/Speaker Breakdown (talk-time ratio), functional Q&A with local LLM, real exports (clipboard/share sheet via share_plus)
+- LLM analysis now parsed (MeetingAnalysisParser: fences/prose/shape-drift tolerant); keyPoints persisted on MeetingSession
+- Decisions: no live transcript preview (removed from spec + TODO); diarization is LLM-assisted (no third download card); summary folded into Key Takeaways card
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
