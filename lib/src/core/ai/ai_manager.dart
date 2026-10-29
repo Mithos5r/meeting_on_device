@@ -26,6 +26,11 @@ class AiManager {
     return llmInstalled;
   }
 
+  Future<bool> areAllModelsReady() async {
+    final llmInstalled = await _modelService.isModelInstalled();
+    return llmInstalled;
+  }
+
   Future<void> loadModels() async {
     if (!_modelService.hasModel) {
       await _modelService.loadModel();

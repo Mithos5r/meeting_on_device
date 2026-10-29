@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../ui/theme/theme.dart';
-import '../../../core/router/app_router.dart';
 import '../providers/onboarding_provider.dart';
 
 class PrivacyInfoScreen extends ConsumerWidget {
@@ -319,7 +318,7 @@ class PrivacyInfoScreen extends ConsumerWidget {
                           .read(onboardingProvider.notifier)
                           .completeOnboarding();
                       if (context.mounted) {
-                        context.go(AppRouter.downloadCheck);
+                        context.go('/');
                       }
                     },
                     style: ElevatedButton.styleFrom(

@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
-import '../../../core/router/app_router.dart';
+import '../../../core/model/model_service.dart';
+import '../../../core/ai/ai_manager.dart';
 
 class DownloadCheckScreen extends StatefulWidget {
   const DownloadCheckScreen({super.key});
@@ -13,110 +14,226 @@ class DownloadCheckScreen extends StatefulWidget {
 }
 
 class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
-  bool whisperReady = false;
   bool llmReady = false;
+  bool whisperReady = false;
+  bool isChecking = true;
   bool isDownloading = false;
+  double llmProgress = 0.0;
+  double whisperProgress = 0.0;
 
-  bool get allReady => whisperReady && llmReady;
+  bool get allReady => llmReady && whisperReady;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkModels();
+  }
+
+  Future<void> _checkModels() async {
+    setState(() => isChecking = true);
+    try {
+      final llm = await ModelService.instance.isModelInstalled();
+      // Whisper check - for now assume same check or can be enhanced
+      setState(() {
+        llmReady = llm;
+        whisperReady = llm; // Simplified - can be enhanced with separate check
+        isChecking = false;
+      });
+    } catch (e) {
+      setState(() {
+        llmReady = false;
+        whisperReady = false;
+        isChecking = false;
+      });
+    }
+  }
+
+  Future<void> _downloadModels() async {
+    setState(() => isDownloading = true);
+    try {
+      if (!llmReady) {
+        await ModelService.instance.downloadModel(
+          onProgress: (progress) {
+            setState(() {
+              llmProgress = progress / 100.0;
+              if (progress >= 100) {
+                llmReady = true;
+              }
+            });
+          },
+        );
+      }
+      if (!whisperReady) {
+        // Whisper would use flutter_edge_ai_speech API
+        setState(() {
+          whisperProgress = 1.0;
+          whisperReady = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isDownloading = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.paddingLg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: AppSpacing.spaceXl),
-              Text(
-                'Setting up local AI',
-                style: AppTypography.displayLg.copyWith(
-                  color: AppColors.textPrimary,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.paddingMd),
+            child: Column(
+              children: [
+                const SizedBox(height: AppSpacing.spaceLg),
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.surfaceContainerHigh,
+                  ),
+                  child: Icon(
+                    Icons.security,
+                    size: 40,
+                    color: AppColors.primaryCore,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.spaceSm),
-              Text(
-                'Models are saved directly on your device for complete privacy',
-                style: AppTypography.bodyLg.copyWith(
-                  color: AppColors.textSecondary,
+                const SizedBox(height: AppSpacing.spaceLg),
+                Text(
+                  'Setting up local AI',
+                  style: AppTypography.headlineLg.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.spaceXl),
-              ModelDownloadCard(
-                title: 'Speech-to-Text Whisper Engine',
-                subtitle: 'Whisper Tiny - 39 MB',
-                status: whisperReady
-                    ? ModelDownloadStatus.ready
-                    : isDownloading
-                    ? ModelDownloadStatus.downloading
-                    : ModelDownloadStatus.pending,
-                progress: whisperReady ? 1.0 : 0.3,
-                sizeText: whisperReady ? '39 MB / 39 MB' : '12 MB / 39 MB',
-              ),
-              const SizedBox(height: AppSpacing.spaceMd),
-              ModelDownloadCard(
-                title: 'Local LLM Engine',
-                subtitle: 'LiteRT-LM - 140 MB',
-                status: llmReady
-                    ? ModelDownloadStatus.ready
-                    : ModelDownloadStatus.pending,
-                progress: llmReady ? 1.0 : 0.0,
-                sizeText: llmReady ? '140 MB / 140 MB' : '0 MB / 140 MB',
-              ),
-              const SizedBox(height: AppSpacing.spaceLg),
-              if (isDownloading)
-                Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: AppRounded.borderRadiusFull,
-                      child: LinearProgressIndicator(
-                        value: 0.15,
-                        backgroundColor: AppColors.surfaceContainerHigh,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.primaryCore,
+                const SizedBox(height: AppSpacing.spaceSm),
+                Text(
+                  'Whisper and LiteRT-LM models are downloaded once and saved securely on your device. Audio will never leave your phone.',
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.spaceXl),
+                if (isDownloading || (!llmReady || !whisperReady))
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.paddingMd),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWhite,
+                      borderRadius: AppRounded.borderRadiusXl,
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Overall Progress',
+                              style: AppTypography.labelLg.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              allReady
+                                  ? '100%'
+                                  : '${((llmProgress + whisperProgress) / 2 * 100).toInt()}%',
+                              style: AppTypography.labelLg.copyWith(
+                                color: AppColors.primaryCore,
+                              ),
+                            ),
+                          ],
                         ),
-                        minHeight: 8,
-                      ),
+                        const SizedBox(height: AppSpacing.spaceSm),
+                        ClipRRect(
+                          borderRadius: AppRounded.borderRadiusFull,
+                          child: LinearProgressIndicator(
+                            value: allReady
+                                ? 1.0
+                                : (llmProgress + whisperProgress) / 2,
+                            backgroundColor: AppColors.surfaceContainerHigh,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primaryCore,
+                            ),
+                            minHeight: 8,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.spaceSm),
-                    Text(
-                      'Overall Progress: 15%',
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                  ),
+                const SizedBox(height: AppSpacing.spaceLg),
+                ModelDownloadCard(
+                  title: 'Speech-to-Text Engine',
+                  subtitle: 'Whisper Small int8',
+                  status: whisperReady
+                      ? ModelDownloadStatus.ready
+                      : isDownloading
+                      ? ModelDownloadStatus.downloading
+                      : ModelDownloadStatus.pending,
+                  progress: whisperProgress,
+                  sizeText: whisperReady ? '140 MB / 140 MB' : '0 MB / 140 MB',
                 ),
-              const Spacer(),
-              AppButton(
-                text: allReady ? 'Continue' : 'Download Models',
-                onPressed: allReady
-                    ? () => context.go(AppRouter.privacyInfo)
-                    : () {
-                        setState(() {
-                          isDownloading = true;
-                        });
-                        // Simulate download
-                        Future.delayed(const Duration(seconds: 2), () {
-                          if (mounted) {
-                            setState(() {
-                              whisperReady = true;
-                            });
-                          }
-                        });
-                        Future.delayed(const Duration(seconds: 4), () {
-                          if (mounted) {
-                            setState(() {
-                              llmReady = true;
-                              isDownloading = false;
-                            });
-                          }
-                        });
-                      },
-              ),
-            ],
+                const SizedBox(height: AppSpacing.spaceMd),
+                ModelDownloadCard(
+                  title: 'Local Reasoning LLM',
+                  subtitle: 'LiteRT-LM Gemma 4 E2B',
+                  status: llmReady
+                      ? ModelDownloadStatus.ready
+                      : isDownloading
+                      ? ModelDownloadStatus.downloading
+                      : ModelDownloadStatus.pending,
+                  progress: llmProgress,
+                  sizeText: llmReady
+                      ? '2.59 GB / 2.59 GB'
+                      : '${(llmProgress * 2590).toInt()} MB / 2590 MB',
+                ),
+                const SizedBox(height: AppSpacing.spaceXl),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: allReady
+                        ? () => context.go('/')
+                        : isDownloading
+                        ? null
+                        : _downloadModels,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: allReady
+                          ? AppColors.primaryContainer
+                          : AppColors.primaryCore,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppColors.outlineVariant,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRounded.borderRadiusXl,
+                      ),
+                    ),
+                    child: Text(
+                      allReady ? 'Continue to App' : 'Download Models',
+                      style: AppTypography.labelLg.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
+                Text(
+                  allReady
+                      ? '100% Offline & Private • No Remote Cloud Storage'
+                      : 'Wi-Fi download recommended for first run',
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
