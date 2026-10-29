@@ -6,6 +6,7 @@ import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
 import '../providers/meeting_provider.dart';
+import '../models/meeting_session.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -15,11 +16,98 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  String selectedFilter = 'All';
+  String _selectedFilter = 'All';
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  static const _filters = ['All', 'Action items', 'English', 'Spanish'];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<MeetingSession> _filteredMeetings(List<MeetingSession> meetings) {
+    var result = meetings;
+    switch (_selectedFilter) {
+      case 'Action items':
+        result = result.where((m) => m.actionItems.isNotEmpty).toList();
+      case 'English':
+        // 'auto' outputs English (Whisper default), count it as English.
+        result = result
+            .where((m) => m.language == 'en' || m.language == 'auto')
+            .toList();
+      case 'Spanish':
+        result = result.where((m) => m.language == 'es').toList();
+    }
+    if (_searchQuery.trim().isNotEmpty) {
+      final query = _searchQuery.trim().toLowerCase();
+      result = result
+          .where(
+            (m) =>
+                m.title.toLowerCase().contains(query) ||
+                (m.summary ?? '').toLowerCase().contains(query) ||
+                (m.fullTranscript ?? '').toLowerCase().contains(query),
+          )
+          .toList();
+    }
+    return result;
+  }
+
+  Future<void> _showMeetingMenu(MeetingSession meeting) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: AppSpacing.spaceSm),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.error,
+                ),
+                title: Text(
+                  'Delete meeting',
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _deleteMeeting(meeting);
+                },
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteMeeting(MeetingSession meeting) async {
+    await ref.read(meetingProvider.notifier).removeMeeting(meeting.id);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Meeting deleted'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final meetings = ref.watch(meetingProvider);
+    final filtered = _filteredMeetings(meetings);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -32,8 +120,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: AppColors.primaryCore,
-                borderRadius: AppRounded.borderRadiusMd,
+                color: AppColors.primary,
+                borderRadius: AppRounded.borderRadiusXl,
               ),
               child: const Icon(Icons.mic, color: Colors.white, size: 18),
             ),
@@ -44,13 +132,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Text(
                   'Meeting On Device',
                   style: AppTypography.labelLg.copyWith(
-                    color: AppColors.textPrimary,
+                    color: AppColors.onSurface,
                   ),
                 ),
                 Text(
                   'Meetings',
                   style: AppTypography.labelSm.copyWith(
-                    color: AppColors.textSecondary,
+                    color: AppColors.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -58,41 +146,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: AppSpacing.paddingMd),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.spaceSm,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerHigh,
-              borderRadius: AppRounded.borderRadiusFull,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.airGappedGreen,
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.paddingMd),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerHigh,
+                borderRadius: AppRounded.borderRadiusFull,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PulsingDot(size: 6, color: AppColors.tertiaryContainer),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.lock_outline,
+                    size: 13,
+                    color: AppColors.tertiary,
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.lock_outline,
-                  size: 13,
-                  color: AppColors.airGappedGreen,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '100% Offline',
-                  style: AppTypography.labelSm.copyWith(
-                    color: AppColors.airGappedGreen,
+                  const SizedBox(width: 4),
+                  Text(
+                    '100% Offline',
+                    style: AppTypography.labelSm.copyWith(
+                      color: AppColors.tertiary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -109,7 +189,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.paddingMd,
-                    vertical: AppSpacing.spaceSm,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceContainerHigh,
@@ -121,23 +201,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         alignment: Alignment.center,
                         children: [
                           Container(
-                            width: 10,
-                            height: 10,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.airGappedGreen,
-                            ),
-                          ),
-                          Container(
                             width: 16,
                             height: 16,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.airGappedGreen.withValues(
-                                alpha: 0.3,
+                              color: AppColors.tertiaryFixedDim.withValues(
+                                alpha: 0.75,
                               ),
                             ),
                           ),
+                          const PulsingDot(size: 10, color: AppColors.tertiary),
                         ],
                       ),
                       const SizedBox(width: AppSpacing.spaceSm),
@@ -147,16 +220,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.lock_outline,
                                   size: 15,
-                                  color: AppColors.airGappedGreen,
+                                  color: AppColors.tertiary,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '100% Offline Mode Active',
                                   style: AppTypography.labelMd.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.onSurface,
                                   ),
                                 ),
                               ],
@@ -164,7 +237,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             Text(
                               'Neural Engine (NPU) Running • 0 KB Sent',
                               style: AppTypography.labelSm.copyWith(
-                                color: AppColors.textSecondary,
+                                color: AppColors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -174,10 +247,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.spaceMd),
-                // Search bar
+                // Search bar (functional text filter)
                 Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceWhite,
+                    color: AppColors.surfaceContainerLowest,
                     borderRadius: AppRounded.borderRadiusXl,
                     boxShadow: [
                       BoxShadow(
@@ -187,309 +261,197 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                   ),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Search transcripts, topics, action items...',
-                      hintStyle: AppTypography.bodyMd.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                      prefixIcon: Icon(
+                  child: Row(
+                    children: [
+                      const SizedBox(width: AppSpacing.paddingMd),
+                      const Icon(
                         Icons.search,
-                        color: AppColors.textSecondary,
+                        size: 20,
+                        color: AppColors.outline,
                       ),
-                      suffixIcon: Container(
-                        margin: const EdgeInsets.all(4),
+                      const SizedBox(width: AppSpacing.spaceSm),
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText:
+                                'Search transcripts, topics, action items...',
+                            hintStyle: AppTypography.bodyMd.copyWith(
+                              color: AppColors.outline,
+                            ),
+                          ),
+                          style: AppTypography.bodyMd.copyWith(
+                            color: AppColors.onSurface,
+                          ),
+                          onChanged: (value) =>
+                              setState(() => _searchQuery = value),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.spaceSm),
+                      Container(
+                        width: 32,
+                        height: 32,
                         decoration: BoxDecoration(
                           color: AppColors.surfaceContainer,
                           borderRadius: AppRounded.borderRadiusLg,
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.graphic_eq,
-                          color: AppColors.primaryCore,
+                          color: AppColors.primary,
                           size: 18,
                         ),
                       ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.paddingMd,
-                        vertical: AppSpacing.spaceSm,
-                      ),
-                    ),
+                      const SizedBox(width: 8),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.spaceMd),
-                // Filter chips
-                Row(
-                  children: [
-                    _buildFilterChip('All'),
-                    const SizedBox(width: AppSpacing.spaceSm),
-                    _buildFilterChip('English'),
-                    const SizedBox(width: AppSpacing.spaceSm),
-                    _buildFilterChip('Spanish'),
-                  ],
+                // Functional filter chips (borderless per the design script)
+                SizedBox(
+                  height: 32,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _filters.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: AppSpacing.spaceSm),
+                    itemBuilder: (context, index) {
+                      final label = _filters[index];
+                      final selected = _selectedFilter == label;
+                      return GestureDetector(
+                        onTap: () => setState(() => _selectedFilter = label),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.paddingMd,
+                            vertical: AppSpacing.spaceXs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.surfaceContainer,
+                            borderRadius: AppRounded.borderRadiusFull,
+                          ),
+                          child: Center(
+                            child: Text(
+                              label,
+                              style: AppTypography.labelMd.copyWith(
+                                color: selected
+                                    ? AppColors.onPrimary
+                                    : AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.spaceMd),
               ],
             ),
           ),
           Expanded(
-            child: meetings.isEmpty
-                ? EmptyState(
+            child: Stack(
+              children: [
+                if (filtered.isEmpty)
+                  EmptyState(
                     icon: Icons.mic_none,
-                    title: 'No meetings yet',
-                    description: 'Start your first meeting by tapping the microphone button below',
-                    action: AppButton(
-                      text: 'Start Recording',
-                      icon: Icons.mic,
-                      onPressed: () => context.push(AppRouter.recording),
-                    ),
+                    title: meetings.isEmpty ? 'No meetings yet' : 'No matches',
+                    description: meetings.isEmpty
+                        ? 'Start your first meeting by tapping the record button below'
+                        : 'Try a different search or filter',
+                    action: meetings.isEmpty
+                        ? AppButton(
+                            text: 'Start Recording',
+                            icon: Icons.mic,
+                            onPressed: () => context.push(AppRouter.recording),
+                          )
+                        : null,
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.paddingMd,
+                else
+                  ListView.builder(
+                    padding: const EdgeInsets.only(
+                      left: AppSpacing.paddingMd,
+                      right: AppSpacing.paddingMd,
+                      bottom: 96,
                     ),
-                    itemCount: meetings.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final meeting = meetings[index];
-                      return _buildMeetingCard(context, meeting);
+                      final meeting = filtered[index];
+                      return MeetingCard(
+                        title: meeting.title,
+                        dateTime: meeting.createdAt,
+                        durationMinutes: (meeting.durationMs / 60000).round(),
+                        language: meeting.language,
+                        modelTag: 'Whisper Tiny + Gemma 4',
+                        preview: meeting.previewSummary,
+                        actionCount: meeting.actionItems.length,
+                        onTap: () => context.push('/meeting/${meeting.id}'),
+                        onMoreTap: () => _showMeetingMenu(meeting),
+                      );
                     },
                   ),
+                // Extended "New Recording" pill, floating above the tab bar.
+                Positioned(
+                  bottom: 12,
+                  left: 0,
+                  right: 0,
+                  child: Center(child: _buildNewRecordingPill()),
+                ),
+              ],
+            ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push(AppRouter.recording),
-        backgroundColor: AppColors.primaryCore,
-        child: const Icon(Icons.mic, size: 28, color: Colors.white),
       ),
     );
   }
 
-  Widget _buildFilterChip(String label) {
-    final isSelected = selectedFilter == label;
+  Widget _buildNewRecordingPill() {
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          selectedFilter = label;
-        });
-      },
+      onTap: () => context.push(AppRouter.recording),
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.paddingMd,
-          vertical: AppSpacing.spaceSm,
+        padding: const EdgeInsets.only(
+          left: 14,
+          right: 20,
+          top: 14,
+          bottom: 14,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryCore : AppColors.surfaceWhite,
+          color: AppColors.primary,
           borderRadius: AppRounded.borderRadiusFull,
-          border: Border.all(
-            color: isSelected ? AppColors.primaryCore : AppColors.borderLight,
-          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.35),
+              blurRadius: 20,
+              spreadRadius: 2,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        child: Text(
-          label,
-          style: AppTypography.labelMd.copyWith(
-            color: isSelected ? Colors.white : AppColors.textPrimary,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMeetingCard(BuildContext context, meeting) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
-      padding: const EdgeInsets.all(AppSpacing.paddingMd),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: AppRounded.borderRadiusXl,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () => context.push('/meeting/${meeting.id}'),
-        borderRadius: AppRounded.borderRadiusXl,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.schedule,
-                        size: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${meeting.createdAt.day}/${meeting.createdAt.month}/${meeting.createdAt.year}, ${meeting.createdAt.hour.toString().padLeft(2, '0')}:${meeting.createdAt.minute.toString().padLeft(2, '0')}',
-                        style: AppTypography.labelSm.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      Text(
-                        ' • ${meeting.durationFormatted}',
-                        style: AppTypography.labelSm.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.spaceSm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.spaceSm,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.lilacBg,
-                          borderRadius: AppRounded.borderRadiusFull,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.language,
-                              size: 11,
-                              color: AppColors.intelligenceLilac,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              meeting.language == 'auto'
-                                  ? 'Auto'
-                                  : meeting.language,
-                              style: AppTypography.labelSm.copyWith(
-                                color: AppColors.intelligenceLilac,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.more_vert, color: AppColors.textSecondary, size: 18),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            Text(
-              meeting.title,
-              style: AppTypography.headlineSm.copyWith(
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceSm,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.blueBg,
-                    borderRadius: AppRounded.borderRadiusSm,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.bolt, size: 12, color: AppColors.primaryCore),
-                      const SizedBox(width: 2),
-                      Text(
-                        'Whisper-S + LiteRT',
-                        style: AppTypography.labelSm.copyWith(
-                          color: AppColors.primaryCore,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.paddingSm),
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLow,
-                borderRadius: AppRounded.borderRadiusLg,
+                shape: BoxShape.circle,
+                color: AppColors.onPrimary.withValues(alpha: 0.2),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 14,
-                        color: AppColors.intelligenceLilac,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Local Synthesis',
-                        style: AppTypography.labelMd.copyWith(
-                          color: AppColors.intelligenceLilac,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    meeting.previewSummary,
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+              child: const Icon(
+                Icons.mic,
+                size: 16,
+                color: AppColors.onPrimary,
               ),
             ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceSm,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.lilacBg,
-                    borderRadius: AppRounded.borderRadiusFull,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.check_circle,
-                        size: 13,
-                        color: AppColors.secondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '3 Action items',
-                        style: AppTypography.labelSm.copyWith(
-                          color: AppColors.secondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.chevron_right,
-                      color: AppColors.textSecondary,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ],
+            const SizedBox(width: AppSpacing.spaceSm),
+            Text(
+              'New Recording',
+              style: AppTypography.labelLg.copyWith(
+                color: AppColors.onPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),

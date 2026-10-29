@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
+import '../../../core/ai/ai_manager.dart';
+import '../../../core/ai/llm_service.dart';
 import '../providers/meeting_provider.dart';
+import '../models/meeting_session.dart';
 
 class MeetingDetailScreen extends ConsumerStatefulWidget {
   final String meetingId;
@@ -19,6 +25,14 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _chatController = TextEditingController();
+  final ScrollController _chatScroll = ScrollController();
+
+  final List<
+    ({String message, ChatBubbleType type, DateTime time, String? responseTime})
+  >
+  _messages = [];
+
+  bool _asking = false;
 
   @override
   void initState() {
@@ -30,214 +44,1011 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
   void dispose() {
     _tabController.dispose();
     _chatController.dispose();
+    _chatScroll.dispose();
     super.dispose();
+  }
+
+  MeetingSession? _findMeeting(List<MeetingSession> meetings) {
+    for (final meeting in meetings) {
+      if (meeting.id == widget.meetingId) return meeting;
+    }
+    return null;
+  }
+
+  Future<void> _toggleActionItem(MeetingSession meeting, int index) async {
+    final updated = meeting.actionItems[index].copyWith(
+      completed: !meeting.actionItems[index].completed,
+    );
+    final items = [...meeting.actionItems];
+    items[index] = updated;
+    await ref
+        .read(meetingProvider.notifier)
+        .updateMeeting(meeting.copyWith(actionItems: items));
+  }
+
+  Future<void> _ask(MeetingSession meeting) async {
+    final question = _chatController.text.trim();
+    if (question.isEmpty || _asking) return;
+
+    _chatController.clear();
+    setState(() {
+      _asking = true;
+      _messages.add((
+        message: question,
+        type: ChatBubbleType.user,
+        time: DateTime.now(),
+        responseTime: null,
+      ));
+    });
+    _scrollToBottom();
+
+    String answer;
+    try {
+      await AiManager.instance.loadModels();
+      answer = await LlmService().answerQuestion(
+        question,
+        meeting.fullTranscript ?? meeting.summary ?? '',
+      );
+    } catch (e) {
+      answer =
+          'The local LLM is not available right now. '
+          'Make sure the model is downloaded ($e)';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _asking = false;
+      _messages.add((
+        message: answer.trim().isEmpty
+            ? 'No answer was generated for this question.'
+            : answer.trim(),
+        type: ChatBubbleType.ai,
+        time: DateTime.now(),
+        responseTime: null,
+      ));
+    });
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_chatScroll.hasClients) {
+        _chatScroll.animateTo(
+          _chatScroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _exportMarkdown(MeetingSession meeting) async {
+    final buffer = StringBuffer('# ${meeting.title}\n\n');
+    if (meeting.summary != null && meeting.summary!.isNotEmpty) {
+      buffer.writeln('## Summary\n${meeting.summary}\n');
+    }
+    if (meeting.keyPoints.isNotEmpty) {
+      buffer.writeln('## Key Takeaways');
+      for (final point in meeting.keyPoints) {
+        buffer.writeln('- $point');
+      }
+      buffer.writeln();
+    }
+    if (meeting.actionItems.isNotEmpty) {
+      buffer.writeln('## Action Items');
+      for (final item in meeting.actionItems) {
+        buffer.writeln('- [${item.completed ? 'x' : ' '}] ${item.description}');
+      }
+      buffer.writeln();
+    }
+    await Clipboard.setData(ClipboardData(text: buffer.toString()));
+    if (mounted) _copied('Markdown minutes copied to clipboard');
+  }
+
+  Future<void> _shareText(MeetingSession meeting) async {
+    final text = StringBuffer('${meeting.title}\n\n');
+    if (meeting.summary != null && meeting.summary!.isNotEmpty) {
+      text.writeln(meeting.summary);
+    }
+    await SharePlus.instance.share(
+      ShareParams(text: text.toString(), title: meeting.title),
+    );
+  }
+
+  Future<void> _exportAudio(MeetingSession meeting) async {
+    final path = meeting.audioPath;
+    if (path == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Audio file not available')),
+        );
+      }
+      return;
+    }
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(path)], title: '${meeting.title} — audio'),
+    );
+  }
+
+  void _copied(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final meetings = ref.watch(meetingProvider);
-    final meeting = meetings.firstWhere(
-      (m) => m.id == widget.meetingId,
-      orElse: () => meetings.isNotEmpty
-          ? meetings.first
-          : throw Exception('Meeting not found'),
-    );
+    final meeting = _findMeeting(meetings);
+
+    if (meeting == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
+            onPressed: () => context.pop(),
+          ),
+        ),
+        body: const Center(
+          child: Text('Meeting not found', style: AppTypography.bodyLg),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              meeting.title,
-              style: AppTypography.headlineSm.copyWith(
-                color: AppColors.textPrimary,
-              ),
-            ),
-            Text(
-              '${meeting.createdAt.day}/${meeting.createdAt.month}/${meeting.createdAt.year} • ${meeting.createdAt.hour.toString().padLeft(2, '0')}:${meeting.createdAt.minute.toString().padLeft(2, '0')}',
-              style: AppTypography.bodySm.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.ios_share, color: AppColors.textPrimary),
-            onPressed: () {},
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primaryCore,
-          unselectedLabelColor: AppColors.textSecondary,
-          indicatorColor: AppColors.primaryCore,
-          labelStyle: AppTypography.labelLg,
-          unselectedLabelStyle: AppTypography.labelLg,
-          tabs: const [
-            Tab(text: 'Summary & Minutes'),
-            Tab(text: 'Ask AI / Q&A'),
-          ],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
+          onPressed: () => context.pop(),
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [_buildSummaryTab(meeting), _buildChatTab(meeting)],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.paddingMd,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildProcessedBadge(),
+                const SizedBox(height: AppSpacing.spaceSm),
+                Text(
+                  meeting.title,
+                  style: AppTypography.headlineMd.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
+                _buildMetadataRow(meeting),
+                const SizedBox(height: AppSpacing.spaceMd),
+                _buildExportRow(meeting),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.paddingMd),
+            child: _buildSegmentedTabs(),
+          ),
+          Expanded(
+            child: _tabController.index == 0
+                ? _buildSummaryTab(meeting)
+                : _buildChatTab(meeting),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSummaryTab(dynamic meeting) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.paddingMd),
+  Widget _buildProcessedBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.secondaryFixed,
+        borderRadius: AppRounded.borderRadiusFull,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.bolt, size: 12, color: AppColors.onSecondaryFixed),
+          const SizedBox(width: 4),
+          Text(
+            'ON-DEVICE PROCESSED',
+            style: AppTypography.labelSm.copyWith(
+              color: AppColors.onSecondaryFixed,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetadataRow(MeetingSession meeting) {
+    return Row(
+      children: [
+        Icon(Icons.calendar_today, size: 14, color: AppColors.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          _dateLabel(meeting.createdAt),
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.spaceSm),
+        const Text('•', style: TextStyle(color: AppColors.outlineVariant)),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Icon(Icons.timer, size: 14, color: AppColors.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          meeting.durationFormatted,
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.spaceSm),
+        const Text('•', style: TextStyle(color: AppColors.outlineVariant)),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Icon(Icons.language, size: 14, color: AppColors.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          meeting.language.toUpperCase(),
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _dateLabel(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  Widget _buildExportRow(MeetingSession meeting) {
+    Widget pill(String label, IconData icon, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerHigh,
+            borderRadius: AppRounded.borderRadiusXl,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppTypography.labelMd.copyWith(color: AppColors.primary),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          pill(
+            'Export Markdown',
+            Icons.description,
+            () => _exportMarkdown(meeting),
+          ),
+          const SizedBox(width: AppSpacing.spaceSm),
+          pill('Share Text', Icons.share, () => _shareText(meeting)),
+          const SizedBox(width: AppSpacing.spaceSm),
+          pill('Export Audio', Icons.audio_file, () => _exportAudio(meeting)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentedTabs() {
+    return AnimatedBuilder(
+      animation: _tabController,
+      builder: (context, _) {
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerHigh,
+            borderRadius: AppRounded.borderRadiusXxl,
+          ),
+          child: Row(
+            children: [
+              _segment(0, 'Summary & Minutes', Icons.summarize),
+              _segment(1, 'Ask AI (Local Q&A)', Icons.smart_toy),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _segment(int index, String label, IconData icon) {
+    final selected = _tabController.index == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _tabController.index = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.surfaceContainerLowest
+                : Colors.transparent,
+            borderRadius: AppRounded.borderRadiusXl,
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected
+                    ? AppColors.primary
+                    : AppColors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppTypography.labelLg.copyWith(
+                    color: selected
+                        ? AppColors.primary
+                        : AppColors.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cardShell({required Widget child}) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: AppRounded.borderRadiusXxl,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Summary',
-            style: AppTypography.headlineMd.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.spaceMd),
           Container(
-            width: double.infinity,
+            height: 4,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primaryContainer,
+                  AppColors.secondaryContainer,
+                  AppColors.tertiaryContainer,
+                ],
+              ),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.all(AppSpacing.paddingMd),
-            decoration: BoxDecoration(
-              color: AppColors.lilacBg,
-              borderRadius: AppRounded.borderRadiusXl,
-              border: Border.all(
-                color: AppColors.intelligenceLilac.withValues(alpha: 0.15),
-              ),
-            ),
-            child: Text(
-              meeting.summary ?? 'No summary available',
-              style: AppTypography.bodyMd.copyWith(
-                color: AppColors.textPrimary,
-              ),
-            ),
+            child: child,
           ),
-          const SizedBox(height: AppSpacing.spaceLg),
-          Text(
-            'Key Points',
-            style: AppTypography.headlineMd.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.spaceMd),
-          _buildSummaryCard([
-            'Discussed Q4 goals and objectives',
-            'Reviewed project timeline and milestones',
-            'Allocated resources for upcoming sprints',
-          ]),
-          const SizedBox(height: AppSpacing.spaceLg),
-          Text(
-            'Action Items',
-            style: AppTypography.headlineMd.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.spaceMd),
-          _buildSummaryCard([
-            'Review budget proposal by Friday',
-            'Update API documentation',
-            'Schedule follow-up meeting next week',
-          ]),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryCard(List<String> items) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.paddingMd),
-      decoration: BoxDecoration(
-        color: AppColors.lilacBg,
-        borderRadius: AppRounded.borderRadiusXl,
-        border: Border.all(
-          color: AppColors.intelligenceLilac.withValues(alpha: 0.15),
+  Widget _cardHeader({
+    required IconData icon,
+    required Color iconBackground,
+    required Color iconColor,
+    required String title,
+    Widget? trailing,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: iconBackground,
+            borderRadius: AppRounded.borderRadiusLg,
+          ),
+          child: Icon(icon, size: 20, color: iconColor),
         ),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Expanded(
+          child: Text(
+            title,
+            style: AppTypography.headlineSm.copyWith(
+              color: AppColors.onSurface,
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
+
+  Widget _buildSummaryTab(MeetingSession meeting) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.paddingMd,
+        0,
+        AppSpacing.paddingMd,
+        AppSpacing.paddingLg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: items
-            .map(
-              (item) => Padding(
+        children: [
+          _buildKeyTakeaways(meeting),
+          const SizedBox(height: AppSpacing.spaceLg),
+          _buildActionItems(meeting),
+          const SizedBox(height: AppSpacing.spaceLg),
+          if (meeting.speakerSegments.isNotEmpty) ...[
+            _buildSpeakerBreakdown(meeting),
+            const SizedBox(height: AppSpacing.spaceLg),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKeyTakeaways(MeetingSession meeting) {
+    final hasContent =
+        (meeting.summary?.isNotEmpty ?? false) || meeting.keyPoints.isNotEmpty;
+    return _cardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader(
+            icon: Icons.auto_awesome,
+            iconBackground: AppColors.secondaryFixed,
+            iconColor: AppColors.secondary,
+            title: 'Key Takeaways',
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryFixed,
+                borderRadius: AppRounded.borderRadiusFull,
+              ),
+              child: Text(
+                'High Confidence',
+                style: AppTypography.labelSm.copyWith(
+                  color: AppColors.onSecondaryFixed,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          if (!hasContent)
+            Text(
+              'No takeaways were generated for this meeting.',
+              style: AppTypography.bodyMd.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            if (meeting.summary?.isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
+                child: Text(
+                  meeting.summary!,
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.onSurface,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ...meeting.keyPoints.map(
+              (point) => Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainerLow,
+                    borderRadius: AppRounded.borderRadiusXl,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(top: 5),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.spaceSm),
+                      Expanded(
+                        child: Text(
+                          point,
+                          style: AppTypography.bodyMd.copyWith(
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionItems(MeetingSession meeting) {
+    final completed = meeting.actionItems.where((a) => a.completed).length;
+    return _cardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader(
+            icon: Icons.checklist,
+            iconBackground: AppColors.surfaceContainerHigh,
+            iconColor: AppColors.primary,
+            title: 'Action Items',
+            trailing: Text(
+              '$completed of ${meeting.actionItems.length} Complete',
+              style: AppTypography.labelMd.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          if (meeting.actionItems.isEmpty)
+            Text(
+              'No action items were detected.',
+              style: AppTypography.bodyMd.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            )
+          else
+            ...meeting.actionItems.asMap().entries.map(
+              (entry) => _actionRow(meeting, entry.key, entry.value),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionRow(MeetingSession meeting, int index, ActionItem item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+      child: InkWell(
+        onTap: () => _toggleActionItem(meeting, index),
+        borderRadius: AppRounded.borderRadiusXl,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLow,
+            borderRadius: AppRounded.borderRadiusXl,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: Checkbox(
+                  value: item.completed,
+                  onChanged: (_) => _toggleActionItem(meeting, index),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRounded.borderRadiusLg,
+                  ),
+                  activeColor: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Expanded(
+                child: Text(
+                  item.description,
+                  style: AppTypography.bodyMd.copyWith(
+                    color: item.completed
+                        ? AppColors.outline
+                        : AppColors.onSurface,
+                    fontWeight: FontWeight.w600,
+                    decoration: item.completed
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpeakerBreakdown(MeetingSession meeting) {
+    // Talk share per speaker, approximated by attributed text length.
+    final totals = <String, int>{};
+    for (final segment in meeting.speakerSegments) {
+      totals[segment.speakerId] =
+          (totals[segment.speakerId] ?? 0) + segment.text.length;
+    }
+    final totalChars = totals.values.fold<int>(0, (sum, value) => sum + value);
+    if (totalChars == 0) return const SizedBox.shrink();
+
+    final speakers = totals.keys.toList();
+    final speakerColors = <String, Color>{
+      for (var i = 0; i < speakers.length; i++)
+        speakers[i]: i == 0 ? AppColors.primary : AppColors.secondary,
+    };
+
+    return _cardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader(
+            icon: Icons.group,
+            iconBackground: AppColors.surfaceContainerHigh,
+            iconColor: AppColors.primary,
+            title: 'Speaker Breakdown',
+            trailing: Text(
+              '${speakers.length} Participant${speakers.length == 1 ? '' : 's'}',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          ClipRRect(
+            borderRadius: AppRounded.borderRadiusFull,
+            child: SizedBox(
+              height: 12,
+              child: Row(
+                children: speakers
+                    .map(
+                      (speaker) => FractionallySizedBox(
+                        widthFactor: totals[speaker]! / totalChars,
+                        child: Container(color: speakerColors[speaker]),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          Wrap(
+            spacing: AppSpacing.spaceMd,
+            children: speakers
+                .map(
+                  (speaker) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: speakerColors[speaker],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$speaker (${(totals[speaker]! * 100 / totalChars).round()}%)',
+                        style: AppTypography.labelSm.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          ...speakers.asMap().entries.map((entry) {
+            final speaker = entry.value;
+            final avatarBg = entry.key == 0
+                ? AppColors.primaryFixed
+                : AppColors.secondaryFixed;
+            final avatarFg = entry.key == 0
+                ? AppColors.onPrimaryFixed
+                : AppColors.onSecondaryFixed;
+            final segments = meeting.speakerSegments
+                .where((s) => s.speakerId == speaker)
+                .toList();
+            final bio = segments.map((s) => s.text).join(' ');
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: AppRounded.borderRadiusXl,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '• ',
-                      style: AppTypography.bodyMd.copyWith(
-                        color: AppColors.intelligenceLilac,
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: avatarBg,
+                      ),
+                      child: Center(
+                        child: Text(
+                          speaker.isEmpty
+                              ? '?'
+                              : speaker.substring(0, 1).toUpperCase(),
+                          style: AppTypography.labelLg.copyWith(
+                            color: avatarFg,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.spaceSm),
                     Expanded(
-                      child: Text(
-                        item,
-                        style: AppTypography.bodyMd.copyWith(
-                          color: AppColors.textPrimary,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  speaker,
+                                  style: AppTypography.labelLg.copyWith(
+                                    color: AppColors.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${(totals[speaker]! * 100 / totalChars).round()}% talk time',
+                                style: AppTypography.labelSm.copyWith(
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            bio,
+                            style: AppTypography.bodySm.copyWith(
+                              color: AppColors.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            )
-            .toList(),
+            );
+          }),
+        ],
       ),
     );
   }
 
-  Widget _buildChatTab(dynamic meeting) {
+  Widget _buildChatTab(MeetingSession meeting) {
     return Column(
       children: [
         Expanded(
           child: ListView(
+            controller: _chatScroll,
             padding: const EdgeInsets.all(AppSpacing.paddingMd),
-            children: const [
-              ChatBubble(
-                message: 'What were the main action items discussed?',
-                type: ChatBubbleType.user,
-              ),
-              ChatBubble(
-                message: 'The main action items were: Review budget proposal by Friday, Update API documentation, and Schedule follow-up meeting next week.',
-                type: ChatBubbleType.ai,
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.paddingMd),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceWhite,
-            border: Border(top: BorderSide(color: AppColors.borderLight)),
-          ),
-          child: Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _chatController,
-                  decoration: const InputDecoration(
-                    hintText: 'Ask about this meeting...',
-                  ),
+              // Local Vector Search Active callout
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: AppRounded.borderRadiusXxl,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.tertiaryFixed,
+                      ),
+                      child: const Icon(
+                        Icons.verified_user,
+                        size: 18,
+                        color: AppColors.onTertiaryFixed,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Local Vector Search Active',
+                            style: AppTypography.labelMd.copyWith(
+                              color: AppColors.onSurface,
+                            ),
+                          ),
+                          Text(
+                            'Answers are grounded in this meeting\'s on-device transcript.',
+                            style: AppTypography.bodySm.copyWith(
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(Icons.send),
-                color: AppColors.primaryCore,
-              ),
+              if (_messages.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.spaceXl),
+                  child: Text(
+                    'Ask a question about this meeting — for example:\n'
+                    '"What were the main action items?"',
+                    style: AppTypography.bodyMd.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
+                ..._messages.map(
+                  (m) => ChatBubble(
+                    message: m.message,
+                    type: m.type,
+                    timestamp: m.time,
+                    responseTime: m.responseTime,
+                  ),
+                ),
+              if (_asking)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.secondaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
+        _buildChatInput(meeting),
       ],
+    );
+  }
+
+  Widget _buildChatInput(MeetingSession meeting) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.paddingMd),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLowest,
+          borderRadius: AppRounded.borderRadiusXxl,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLow,
+                borderRadius: AppRounded.borderRadiusXl,
+              ),
+              child: const Icon(
+                Icons.mic,
+                size: 20,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Expanded(
+              child: TextField(
+                controller: _chatController,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: 'Ask a question about this session…',
+                  hintStyle: AppTypography.bodyMd.copyWith(
+                    color: AppColors.outline,
+                  ),
+                ),
+                style: AppTypography.bodyMd.copyWith(
+                  color: AppColors.onSurface,
+                ),
+                onSubmitted: (_) => _ask(meeting),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: AppRounded.borderRadiusXl,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                onPressed: _asking ? null : () => _ask(meeting),
+                icon: const Icon(Icons.send, size: 20, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

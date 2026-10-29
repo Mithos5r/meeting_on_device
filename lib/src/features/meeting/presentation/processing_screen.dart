@@ -5,11 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/ai/ai_manager.dart';
-import '../../../core/ai/llm_service.dart';
-import '../../../core/ai/stt_service.dart';
-import '../providers/meeting_provider.dart';
 import '../models/meeting_session.dart';
+import '../providers/meeting_provider.dart';
+import '../providers/processing_provider.dart';
 
 class ProcessingScreen extends ConsumerStatefulWidget {
   const ProcessingScreen({super.key});
@@ -19,229 +17,434 @@ class ProcessingScreen extends ConsumerStatefulWidget {
 }
 
 class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
-  int _currentStep = 0;
-  String? _sttProgressLabel;
+  bool _started = false;
 
-  final List<Map<String, String>> _steps = [
-    {
-      'title': 'Segmenting audio into 30s overlapping chunks',
-      'subtitle': 'Processing audio segments',
-    },
-    {
-      'title': 'Transcribing audio with Whisper STT',
-      'subtitle': 'Converting speech to text',
-    },
-    {
-      'title': 'Removing overlaps & attributing speakers with Local LLM',
-      'subtitle': 'Speaker diarization in progress',
-    },
-    {
-      'title': 'Generating structured minutes',
-      'subtitle': 'Creating summary and action items',
-    },
+  static const _stepTitles = [
+    '1. Audio Segmentation',
+    '2. Whisper STT Transcription',
+    '3. Speaker Diarization & Overlap Removal',
+    '4. Local LLM Executive Synthesis',
+  ];
+
+  static const _stepSubtitles = [
+    'Overlapping 30 s windows with 5 s overlap (16 kHz PCM).',
+    'Converting speech to text entirely on-device.',
+    'Attributing speaker turns and removing chunk overlap duplicates.',
+    'Extracting key decisions, structured action items, and meeting takeaways.',
   ];
 
   @override
   void initState() {
     super.initState();
-    _processMeeting();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startIfNeeded());
   }
 
-  void _setStep(int step) {
-    if (!mounted) return;
-    setState(() => _currentStep = step);
-  }
-
-  Future<void> _processMeeting() async {
+  void _startIfNeeded() {
+    if (_started || !mounted) return;
     final meeting = ref.read(currentMeetingProvider);
-
     if (meeting == null) {
-      if (mounted) context.go(AppRouter.home);
+      context.go(AppRouter.home);
       return;
     }
-
-    try {
-      // Step 1: segmentation (30 s windows, 5 s overlap) — instant, it runs
-      // inside the STT call below; the tile flips to completed right away.
-      _setStep(1);
-
-      // Step 2: transcription — real per-chunk progress.
-      _setStep(2);
-      var transcript = '';
-      final audioPath = meeting.audioPath;
-      if (audioPath != null) {
-        transcript = await SttService.instance.transcribeAudio(
-          audioPath,
-          language: meeting.language,
-          onProgress: (progress) {
-            if (!mounted) return;
-            final chunksDone = (progress * 100).round();
-            setState(() {
-              _sttProgressLabel =
-                  'Transcribing… $chunksDone% (audio never leaves this device)';
-            });
-          },
-        );
-      }
-
-      // Steps 3-4: LLM diarization + structured minutes. Falls back to a
-      // transcript excerpt when the LLM is not downloaded/loaded.
-      _setStep(3);
-      var summary = _fallbackSummary(transcript);
-      var actionItems = <ActionItem>[];
-      try {
-        await AiManager.instance.loadModels();
-        final analysis = await LlmService().analyzeMeeting(transcript);
-        if (analysis.summary.isNotEmpty) {
-          summary = analysis.summary;
-        }
-        actionItems = analysis.actionItems
-            .asMap()
-            .entries
-            .map(
-              (e) => ActionItem(
-                id: '${meeting.id}-action-${e.key}',
-                description: e.value,
-              ),
-            )
-            .toList();
-      } catch (_) {
-        // LLM unavailable — the transcript is still saved with its fallback
-        // summary; the Q&A tab will report the missing model.
-      }
-
-      // Analysis covers both LLM steps — mark everything completed.
-      _setStep(_steps.length);
-      await Future.delayed(const Duration(milliseconds: 600));
-
-      final completedMeeting = meeting.copyWith(
-        status: MeetingStatus.completed,
-        completedAt: DateTime.now(),
-        fullTranscript: transcript,
-        summary: summary,
-        actionItems: actionItems,
-      );
-      await ref.read(meetingProvider.notifier).addMeeting(completedMeeting);
-      ref.read(currentMeetingProvider.notifier).value = null;
-
-      if (mounted) {
-        context.go(AppRouter.home);
-      }
-    } catch (e) {
-      // Save the failed meeting so the user keeps a record of it.
-      final failedMeeting = meeting.copyWith(
-        status: MeetingStatus.error,
-        completedAt: DateTime.now(),
-        summary: 'Processing failed: $e',
-      );
-      await ref.read(meetingProvider.notifier).addMeeting(failedMeeting);
-      ref.read(currentMeetingProvider.notifier).value = null;
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Meeting processing failed: $e')),
-        );
-        context.go(AppRouter.home);
-      }
-    }
+    _started = true;
+    ref.read(processingProvider.notifier).run(meeting);
   }
 
-  /// First few sentences of the transcript, used when the LLM is unavailable.
-  String _fallbackSummary(String transcript) {
-    if (transcript.isEmpty) return 'No speech detected in the recording.';
-    final sentences = transcript.split(RegExp(r'[.!?]+\s'));
-    final excerpt = sentences.take(3).join('. ').trim();
-    return excerpt.isEmpty ? transcript : excerpt;
+  void _confirmCancel() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel local processing?'),
+        content: const Text('Progress will not be saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep Processing'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ref.read(processingProvider.notifier).cancel();
+              context.go(AppRouter.home);
+            },
+            child: const Text('Cancel Processing'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final meeting = ref.watch(currentMeetingProvider);
+    final processing = ref.watch(processingProvider);
+
+    // Leave automatically when the run ends (and we are still here).
+    ref.listen(processingProvider, (previous, next) {
+      if (next.finished && mounted) {
+        context.go(AppRouter.home);
+      }
+    });
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
-          'Processing Meeting',
-          style: AppTypography.headlineMd.copyWith(
-            color: AppColors.textPrimary,
-          ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
+          onPressed: () => context.go(AppRouter.home),
         ),
+        title: Text(
+          'Live Record',
+          style: AppTypography.headlineSm.copyWith(color: AppColors.onSurface),
+        ),
+        actions: [_buildOfflinePill()],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.paddingLg),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.paddingMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Processing Meeting Locally',
-              style: AppTypography.headlineLg.copyWith(
-                color: AppColors.textPrimary,
+            _buildHeroCard(meeting, processing),
+            const SizedBox(height: AppSpacing.spaceLg),
+            _buildOverallProgress(processing),
+            const SizedBox(height: AppSpacing.spaceLg),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                'PIPELINE STAGES',
+                style: AppTypography.labelMd.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.spaceSm),
-            Text(
-              'Please keep the app open',
-              style: AppTypography.bodyLg.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.spaceXl),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.paddingLg),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceWhite,
-                borderRadius: AppRounded.borderRadiusXl,
-                border: Border.all(color: AppColors.borderLight),
-              ),
-              child: Column(
-                children: List.generate(_steps.length, (index) {
-                  ProcessingStepStatus status;
-                  if (index < _currentStep) {
-                    status = ProcessingStepStatus.completed;
-                  } else if (index == _currentStep) {
-                    status = ProcessingStepStatus.inProgress;
-                  } else {
-                    status = ProcessingStepStatus.pending;
-                  }
-                  return ProcessingStepTile(
-                    title: _steps[index]['title']!,
-                    subtitle: index == _currentStep
-                        ? (_sttProgressLabel ?? _steps[index]['subtitle'])
-                        : _steps[index]['subtitle'],
-                    status: status,
-                    isLast: index == _steps.length - 1,
-                  );
-                }),
-              ),
-            ),
-            const Spacer(),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.paddingMd),
-              decoration: BoxDecoration(
-                color: AppColors.lilacBg,
-                borderRadius: AppRounded.borderRadiusXl,
-                border: Border.all(
-                  color: AppColors.intelligenceLilac.withValues(alpha: 0.2),
+            ...List.generate(4, (index) {
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == 3 ? 0 : AppSpacing.spaceSm,
                 ),
+                child: _buildStep(index, processing),
+              );
+            }),
+            const SizedBox(height: AppSpacing.spaceLg),
+            _buildButtons(processing),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOfflinePill() {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.paddingMd),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerHigh,
+          borderRadius: AppRounded.borderRadiusFull,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PulsingDot(size: 6, color: AppColors.tertiaryContainer),
+            const SizedBox(width: 4),
+            const Icon(Icons.lock_outline, size: 13, color: AppColors.tertiary),
+            const SizedBox(width: 4),
+            Text(
+              'Offline',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.tertiary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroCard(MeetingSession? meeting, ProcessingState processing) {
+    final activeStep = processing.currentStep.clamp(1, 4);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.paddingMd),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: AppRounded.borderRadiusXl,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.tertiaryFixed,
+                  borderRadius: AppRounded.borderRadiusFull,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PulsingDot(size: 6, color: AppColors.tertiaryContainer),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.memory,
+                      size: 14,
+                      color: AppColors.onTertiaryFixedVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Active NPU Synthesis',
+                      style: AppTypography.labelSm.copyWith(
+                        color: AppColors.onTertiaryFixedVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Step $activeStep of 4',
+                style: AppTypography.labelMd.copyWith(
+                  color: AppColors.secondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          Text(
+            'Processing Meeting Locally',
+            style: AppTypography.headlineMd.copyWith(
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(
+            'Please keep the app open while local neural engines execute inference.',
+            style: AppTypography.bodyMd.copyWith(
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          if (meeting != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerHighest.withValues(alpha: 0.8),
+                borderRadius: AppRounded.borderRadiusLg,
               ),
               child: Row(
                 children: [
-                  Icon(Icons.psychology, color: AppColors.intelligenceLilac),
-                  const SizedBox(width: AppSpacing.spaceMd),
+                  const Icon(
+                    Icons.graphic_eq,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
                   Expanded(
                     child: Text(
-                      'AI processing runs entirely on your device',
-                      style: AppTypography.bodyMd.copyWith(
-                        color: AppColors.textPrimary,
+                      meeting.title,
+                      style: AppTypography.labelMd.copyWith(
+                        color: AppColors.onSurface,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceXs),
+                  Text(
+                    '• ${_audioLabel(meeting)}',
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+
+  String _audioLabel(MeetingSession meeting) {
+    final minutes = (meeting.durationMs / 60000).floor();
+    final seconds = ((meeting.durationMs % 60000) / 1000).floor();
+    return '${minutes}m ${seconds}s audio';
+  }
+
+  Widget _buildOverallProgress(ProcessingState processing) {
+    final fraction = _overallFraction(processing);
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Overall Progress',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              '${(fraction * 100).round()}%',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.secondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        ClipRRect(
+          borderRadius: AppRounded.borderRadiusFull,
+          child: SizedBox(
+            height: 8,
+            child: Stack(
+              children: [
+                Container(color: AppColors.surfaceContainerHigh),
+                FractionallySizedBox(
+                  widthFactor: fraction,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.primary, AppColors.secondary],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Rough overall progress: completed steps + STT fraction of step 2.
+  double _overallFraction(ProcessingState processing) {
+    final completed = (processing.currentStep - 1).clamp(0, 4);
+    final inStep = processing.currentStep == 2
+        ? processing.sttProgress.clamp(0.0, 1.0)
+        : processing.currentStep > 2
+        ? 1.0
+        : 0.0;
+    return ((completed + inStep) / 4).clamp(0.0, 1.0);
+  }
+
+  Widget _buildStep(int index, ProcessingState processing) {
+    final stepNumber = index + 1;
+    ProcessingStepStatus status;
+    if (processing.currentStep == 0 || processing.cancelled) {
+      status = ProcessingStepStatus.pending;
+    } else if (processing.currentStep > stepNumber ||
+        processing.currentStep == 5) {
+      status = ProcessingStepStatus.completed;
+    } else if (processing.currentStep == stepNumber) {
+      status = ProcessingStepStatus.inProgress;
+    } else {
+      status = ProcessingStepStatus.pending;
+    }
+
+    return ProcessingStepTile(
+      title: _stepTitles[index],
+      subtitle: _stepSubtitles[index],
+      status: status,
+      statusChip: _chipText(index, status, processing),
+    );
+  }
+
+  String? _chipText(
+    int index,
+    ProcessingStepStatus status,
+    ProcessingState processing,
+  ) {
+    switch (status) {
+      case ProcessingStepStatus.completed:
+        final ms = index < processing.stepDurationsMs.length
+            ? processing.stepDurationsMs[index]
+            : 0;
+        return 'Done • ${(ms / 1000).toStringAsFixed(1)}s';
+      case ProcessingStepStatus.inProgress:
+        return index == 1 && processing.sttProgress > 0
+            ? 'Processing ${(processing.sttProgress * 100).round()}%'
+            : 'Processing';
+      case ProcessingStepStatus.pending:
+        return 'Queued';
+    }
+  }
+
+  Widget _buildButtons(ProcessingState processing) {
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: Material(
+            color: AppColors.surfaceContainerHigh,
+            borderRadius: AppRounded.borderRadiusXl,
+            child: InkWell(
+              // The pipeline lives in Riverpod — leaving the screen is safe.
+              onTap: () => context.go(AppRouter.home),
+              borderRadius: AppRounded.borderRadiusXl,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.open_in_new,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    Flexible(
+                      child: Text(
+                        'Run in background (limited by OS)',
+                        style: AppTypography.labelLg.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        SizedBox(
+          width: double.infinity,
+          height: 44,
+          child: TextButton.icon(
+            onPressed: processing.cancelled ? null : _confirmCancel,
+            icon: const Icon(Icons.close, size: 18, color: AppColors.error),
+            label: Text(
+              'Cancel Processing',
+              style: AppTypography.labelMd.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

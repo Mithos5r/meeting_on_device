@@ -66,27 +66,3 @@ final currentMeetingProvider =
     NotifierProvider<CurrentMeetingNotifier, MeetingSession?>(
       CurrentMeetingNotifier.new,
     );
-
-class RecordingStateNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void toggle() => state = !state;
-  void setRecording(bool recording) => state = recording;
-}
-
-final recordingStateProvider = NotifierProvider<RecordingStateNotifier, bool>(
-  RecordingStateNotifier.new,
-);
-
-class ProcessingProgressNotifier extends Notifier<double> {
-  @override
-  double build() => 0.0;
-
-  void setProgress(double progress) => state = progress;
-}
-
-final processingProgressProvider =
-    NotifierProvider<ProcessingProgressNotifier, double>(
-      ProcessingProgressNotifier.new,
-    );

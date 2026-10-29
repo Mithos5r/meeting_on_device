@@ -1,5 +1,3 @@
-// ignore_for_file: unused_import
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,13 +7,18 @@ import '../../features/meeting/presentation/home_screen.dart';
 import '../../features/meeting/presentation/recording_screen.dart';
 import '../../features/meeting/presentation/processing_screen.dart';
 import '../../features/meeting/presentation/meeting_detail_screen.dart';
+import '../../features/shell/presentation/models_screen.dart';
+import '../../features/shell/presentation/settings_screen.dart';
 import '../../features/onboarding/providers/onboarding_provider.dart';
 import '../ai/ai_manager.dart';
+import 'app_shell.dart';
 
 class AppRouter {
   static const String downloadCheck = '/download-check';
   static const String privacyInfo = '/privacy-info';
   static const String home = '/';
+  static const String models = '/models';
+  static const String settings = '/settings';
   static const String recording = '/recording';
   static const String processing = '/processing';
   static const String meetingDetail = '/meeting/:id';
@@ -48,6 +51,40 @@ class AppRouter {
         return null;
       },
       routes: [
+        // Tab destinations share the bottom-navigation shell.
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              AppShell(navigationShell: navigationShell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: home,
+                  name: 'home',
+                  builder: (context, state) => const HomeScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: models,
+                  name: 'models',
+                  builder: (context, state) => const ModelsScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: settings,
+                  name: 'settings',
+                  builder: (context, state) => const SettingsScreen(),
+                ),
+              ],
+            ),
+          ],
+        ),
         GoRoute(
           path: downloadCheck,
           name: 'downloadCheck',
@@ -57,11 +94,6 @@ class AppRouter {
           path: privacyInfo,
           name: 'privacyInfo',
           builder: (context, state) => const PrivacyInfoScreen(),
-        ),
-        GoRoute(
-          path: home,
-          name: 'home',
-          builder: (context, state) => const HomeScreen(),
         ),
         GoRoute(
           path: recording,
