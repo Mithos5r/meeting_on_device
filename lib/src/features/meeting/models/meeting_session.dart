@@ -8,6 +8,7 @@ class MeetingSession {
   final String? audioPath;
   final String? fullTranscript;
   final String? summary;
+  final List<String> keyPoints;
   final List<ActionItem> actionItems;
   final List<SpeakerSegment> speakerSegments;
   final MeetingStatus status;
@@ -22,6 +23,7 @@ class MeetingSession {
     this.audioPath,
     this.fullTranscript,
     this.summary,
+    this.keyPoints = const [],
     this.actionItems = const [],
     this.speakerSegments = const [],
     this.status = MeetingStatus.recording,
@@ -38,6 +40,7 @@ class MeetingSession {
       'audioPath': audioPath,
       'fullTranscript': fullTranscript,
       'summary': summary,
+      'keyPoints': keyPoints,
       'actionItems': actionItems.map((e) => e.toJson()).toList(),
       'speakerSegments': speakerSegments.map((e) => e.toJson()).toList(),
       'status': status.name,
@@ -57,6 +60,9 @@ class MeetingSession {
       audioPath: json['audioPath'],
       fullTranscript: json['fullTranscript'],
       summary: json['summary'],
+      keyPoints:
+          (json['keyPoints'] as List?)?.map((e) => e as String).toList() ??
+          const [],
       actionItems:
           (json['actionItems'] as List?)
               ?.map((e) => ActionItem.fromJson(e))
@@ -81,6 +87,7 @@ class MeetingSession {
     String? language,
     String? fullTranscript,
     String? summary,
+    List<String>? keyPoints,
     List<ActionItem>? actionItems,
     List<SpeakerSegment>? speakerSegments,
     MeetingStatus? status,
@@ -95,6 +102,7 @@ class MeetingSession {
       audioPath: audioPath,
       fullTranscript: fullTranscript ?? this.fullTranscript,
       summary: summary ?? this.summary,
+      keyPoints: keyPoints ?? this.keyPoints,
       actionItems: actionItems ?? this.actionItems,
       speakerSegments: speakerSegments ?? this.speakerSegments,
       status: status ?? this.status,
@@ -150,6 +158,12 @@ class ActionItem {
     id: json['id'],
     description: json['description'],
     completed: json['completed'] ?? false,
+  );
+
+  ActionItem copyWith({String? description, bool? completed}) => ActionItem(
+    id: id,
+    description: description ?? this.description,
+    completed: completed ?? this.completed,
   );
 }
 
