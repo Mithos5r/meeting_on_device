@@ -4,74 +4,76 @@ import '../theme/theme.dart';
 
 enum ProcessingStepStatus { pending, inProgress, completed }
 
+/// One pipeline stage as an independent card (mockup style: white surface,
+/// radius 12, shadow-sm — no timeline connector):
+/// - completed: `#6FFBBE` indicator + filled check `#005236`
+/// - in-progress: `#8455EF` indicator + white spinner
+/// - pending: `schedule` icon `#737686` on `#E2E7FF`
+/// with a right-aligned status chip ("Done • 1.2 s" / "Processing 68%" /
+/// "Queued").
 class ProcessingStepTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final ProcessingStepStatus status;
-  final bool isLast;
+  final String? statusChip;
 
   const ProcessingStepTile({
     super.key,
     required this.title,
     this.subtitle,
     required this.status,
-    this.isLast = false,
+    this.statusChip,
   });
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.paddingMd),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: AppRounded.borderRadiusXl,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            children: [
-              _buildIndicator(),
-              if (!isLast)
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.spaceXs,
-                    ),
-                    color: status == ProcessingStepStatus.completed
-                        ? AppColors.airGappedGreen
-                        : AppColors.outlineVariant,
+          _buildIndicator(),
+          const SizedBox(width: AppSpacing.spaceSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.labelLg.copyWith(
+                    color: status == ProcessingStepStatus.pending
+                        ? AppColors.onSurfaceVariant
+                        : AppColors.onSurface,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.spaceMd),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.spaceLg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                if (subtitle != null) ...[
+                  const SizedBox(height: AppSpacing.spaceXs),
                   Text(
-                    title,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: status == ProcessingStepStatus.pending
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
-                      fontWeight: status == ProcessingStepStatus.inProgress
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                    subtitle!,
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.spaceXs),
-                    Text(
-                      subtitle!,
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
+          if (statusChip != null) ...[
+            const SizedBox(width: AppSpacing.spaceSm),
+            _buildStatusChip(statusChip!),
+          ],
         ],
       ),
     );
@@ -83,30 +85,19 @@ class ProcessingStepTile extends StatelessWidget {
         return Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             shape: BoxShape.circle,
             color: AppColors.surfaceContainerHigh,
-            border: Border.all(color: AppColors.outlineVariant),
           ),
-          child: Center(
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.outline,
-              ),
-            ),
-          ),
+          child: const Icon(Icons.schedule, color: AppColors.outline, size: 20),
         );
       case ProcessingStepStatus.inProgress:
         return Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: AppColors.lilacBg,
-            border: Border.all(color: AppColors.intelligenceLilac),
+            color: AppColors.secondaryContainer,
           ),
           child: const Center(
             child: SizedBox(
@@ -114,9 +105,7 @@ class ProcessingStepTile extends StatelessWidget {
               height: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AppColors.intelligenceLilac,
-                ),
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             ),
           ),
@@ -127,10 +116,42 @@ class ProcessingStepTile extends StatelessWidget {
           height: 32,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: AppColors.airGappedGreen,
+            color: AppColors.tertiaryFixed,
           ),
-          child: const Icon(Icons.check, color: Colors.white, size: 18),
+          child: const Icon(
+            Icons.check_circle,
+            color: AppColors.onTertiaryFixedVariant,
+            size: 20,
+          ),
         );
     }
+  }
+
+  Widget _buildStatusChip(String text) {
+    final Color foreground;
+    final Color background;
+    switch (status) {
+      case ProcessingStepStatus.completed:
+        foreground = AppColors.tertiary;
+        background = AppColors.tertiaryFixed.withValues(alpha: 0.6);
+      case ProcessingStepStatus.inProgress:
+        foreground = AppColors.onSecondaryContainer;
+        background = AppColors.secondaryFixedDim.withValues(alpha: 0.5);
+      case ProcessingStepStatus.pending:
+        foreground = AppColors.onSurfaceVariant;
+        background = AppColors.surfaceContainerHigh;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: AppRounded.borderRadiusFull,
+      ),
+      child: Text(
+        text,
+        style: AppTypography.labelSm.copyWith(color: foreground),
+      ),
+    );
   }
 }

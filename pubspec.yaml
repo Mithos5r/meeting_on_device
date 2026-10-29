@@ -33,6 +33,7 @@ dependencies:
   # UI
   flutter_markdown_plus: ^1.0.12
   url_launcher: ^6.3.3
+  share_plus: ^13.3.1
 
   # Utilities
   wakelock_plus: ^1.8.2
@@ -50,3 +51,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700

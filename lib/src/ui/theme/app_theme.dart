@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_rounded.dart';
 import 'app_typography.dart';
 
 class AppTheme {
@@ -12,49 +13,52 @@ class AppTheme {
       fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.light(
-        primary: AppColors.primaryCore,
+        primary: AppColors.primary,
         onPrimary: AppColors.onPrimary,
         primaryContainer: AppColors.primaryContainer,
         onPrimaryContainer: AppColors.onPrimaryContainer,
-        secondary: AppColors.intelligenceLilac,
+        secondary: AppColors.secondary,
         onSecondary: AppColors.onSecondary,
-        tertiary: AppColors.airGappedGreen,
+        secondaryContainer: AppColors.secondaryContainer,
+        onSecondaryContainer: AppColors.onSecondaryContainer,
+        tertiary: AppColors.tertiary,
         onTertiary: AppColors.onTertiary,
+        tertiaryContainer: AppColors.tertiaryContainer,
+        onTertiaryContainer: AppColors.onTertiaryContainer,
         error: AppColors.error,
         onError: AppColors.onError,
-        surface: AppColors.surfaceWhite,
-        onSurface: AppColors.textPrimary,
+        surface: AppColors.surfaceContainerLowest,
+        onSurface: AppColors.onSurface,
+        onSurfaceVariant: AppColors.onSurfaceVariant,
         surfaceContainerHighest: AppColors.surfaceContainerHighest,
         outline: AppColors.outline,
+        outlineVariant: AppColors.outlineVariant,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surfaceWhite,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.onSurface,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surfaceWhite,
+        color: AppColors.surfaceContainerLowest,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.borderLight),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRounded.borderRadiusXl),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceWhite,
+        fillColor: AppColors.surfaceContainerLowest,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderLight),
+          borderRadius: AppRounded.borderRadiusXl,
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderLight),
+          borderRadius: AppRounded.borderRadiusXl,
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryCore, width: 2),
+          borderRadius: AppRounded.borderRadiusXl,
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -63,17 +67,17 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryCore,
+          backgroundColor: AppColors.primaryContainer,
           foregroundColor: AppColors.onPrimary,
           minimumSize: const Size(double.infinity, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRounded.borderRadiusXl,
           ),
           textStyle: AppTypography.labelLg,
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primaryCore,
+        backgroundColor: AppColors.primary,
         foregroundColor: AppColors.onPrimary,
         shape: CircleBorder(),
       ),

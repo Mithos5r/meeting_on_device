@@ -30,13 +30,13 @@ class EmptyState extends StatelessWidget {
                 color: AppColors.surfaceContainerHigh,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 48, color: AppColors.textSecondary),
+              child: Icon(icon, size: 48, color: AppColors.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.spaceLg),
             Text(
               title,
               style: AppTypography.headlineMd.copyWith(
-                color: AppColors.textPrimary,
+                color: AppColors.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
@@ -44,7 +44,7 @@ class EmptyState extends StatelessWidget {
             Text(
               description,
               style: AppTypography.bodyMd.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),

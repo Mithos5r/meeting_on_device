@@ -38,6 +38,20 @@ class AppColors {
   static const Color tertiaryContainer = Color(0xFF007D55);
   static const Color onTertiaryContainer = Color(0xFFBDFFDB);
 
+  // Fixed variants (DESIGN.md frontmatter — used across the mockups)
+  static const Color primaryFixed = Color(0xFFDBE1FF);
+  static const Color primaryFixedDim = Color(0xFFB4C5FF);
+  static const Color onPrimaryFixed = Color(0xFF00174B);
+  static const Color onPrimaryFixedVariant = Color(0xFF003EA8);
+  static const Color secondaryFixed = Color(0xFFE9DDFF);
+  static const Color secondaryFixedDim = Color(0xFFD0BCFF);
+  static const Color onSecondaryFixed = Color(0xFF23005C);
+  static const Color onSecondaryFixedVariant = Color(0xFF5516BE);
+  static const Color tertiaryFixed = Color(0xFF6FFBBE);
+  static const Color tertiaryFixedDim = Color(0xFF4EDEA3);
+  static const Color onTertiaryFixed = Color(0xFF002113);
+  static const Color onTertiaryFixedVariant = Color(0xFF005236);
+
   // Error colors
   static const Color error = Color(0xFFBA1A1A);
   static const Color onError = Color(0xFFFFFFFF);

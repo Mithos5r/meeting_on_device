@@ -2,35 +2,90 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-class PrivacyBadge extends StatelessWidget {
-  final String text;
+enum PrivacyBadgeVariant { offline, airGapped, activeMonitor }
 
-  const PrivacyBadge({super.key, this.text = '100% Offline & Private'});
+/// Compact privacy pill. Variants per the component-kit mockup:
+/// - [PrivacyBadgeVariant.offline]: `#007D55` bg / `#BDFFDB` text, lock icon.
+/// - [PrivacyBadgeVariant.airGapped]: cell-tower icon, "Air-Gapped" tone.
+/// - [PrivacyBadgeVariant.activeMonitor]: pulsing status dot + shield icon.
+class PrivacyBadge extends StatefulWidget {
+  final String text;
+  final PrivacyBadgeVariant variant;
+
+  const PrivacyBadge({
+    super.key,
+    this.text = '100% Offline & Private',
+    this.variant = PrivacyBadgeVariant.offline,
+  });
+
+  @override
+  State<PrivacyBadge> createState() => _PrivacyBadgeState();
+}
+
+class _PrivacyBadgeState extends State<PrivacyBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    duration: const Duration(seconds: 2),
+    vsync: this,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isMonitor = widget.variant == PrivacyBadgeVariant.activeMonitor;
+    final icon = switch (widget.variant) {
+      PrivacyBadgeVariant.airGapped => Icons.cell_tower,
+      PrivacyBadgeVariant.activeMonitor => Icons.security,
+      PrivacyBadgeVariant.offline => Icons.lock_outline,
+    };
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.spaceSm,
         vertical: AppSpacing.spaceXs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.greenBg,
+        color: AppColors.tertiaryContainer,
         borderRadius: AppRounded.borderRadiusFull,
-        border: Border.all(
-          color: AppColors.airGappedGreen.withValues(alpha: 0.3),
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.lock_outline, size: 14, color: AppColors.airGappedGreen),
-          const SizedBox(width: AppSpacing.spaceXs),
+          if (isMonitor)
+            FadeTransition(
+              opacity: Tween(begin: 0.4, end: 1.0).animate(
+                CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+              ),
+              child: Container(
+                width: 6,
+                height: 6,
+                margin: const EdgeInsets.only(right: AppSpacing.spaceXs),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.onTertiaryContainer,
+                ),
+              ),
+            )
+          else ...[
+            Icon(icon, size: 14, color: AppColors.onTertiaryContainer),
+            const SizedBox(width: AppSpacing.spaceXs),
+          ],
           Text(
-            text,
-            style: AppTypography.labelSm.copyWith(
-              color: AppColors.airGappedGreen,
-              letterSpacing: 0.05,
+            widget.text,
+            style: AppTypography.labelMd.copyWith(
+              color: AppColors.onTertiaryContainer,
             ),
           ),
         ],
