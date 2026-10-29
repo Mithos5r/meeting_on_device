@@ -5,6 +5,7 @@ class MeetingSession {
   final DateTime? completedAt;
   final int durationMs;
   final String language;
+  final String? audioPath;
   final String? fullTranscript;
   final String? summary;
   final List<ActionItem> actionItems;
@@ -18,6 +19,7 @@ class MeetingSession {
     this.completedAt,
     this.durationMs = 0,
     this.language = 'auto',
+    this.audioPath,
     this.fullTranscript,
     this.summary,
     this.actionItems = const [],
@@ -33,6 +35,7 @@ class MeetingSession {
       'completedAt': completedAt?.toIso8601String(),
       'durationMs': durationMs,
       'language': language,
+      'audioPath': audioPath,
       'fullTranscript': fullTranscript,
       'summary': summary,
       'actionItems': actionItems.map((e) => e.toJson()).toList(),
@@ -51,6 +54,7 @@ class MeetingSession {
           : null,
       durationMs: json['durationMs'] ?? 0,
       language: json['language'] ?? 'auto',
+      audioPath: json['audioPath'],
       fullTranscript: json['fullTranscript'],
       summary: json['summary'],
       actionItems:
@@ -74,6 +78,7 @@ class MeetingSession {
     String? title,
     DateTime? completedAt,
     int? durationMs,
+    String? language,
     String? fullTranscript,
     String? summary,
     List<ActionItem>? actionItems,
@@ -86,7 +91,8 @@ class MeetingSession {
       createdAt: createdAt,
       completedAt: completedAt ?? this.completedAt,
       durationMs: durationMs ?? this.durationMs,
-      language: language,
+      language: language ?? this.language,
+      audioPath: audioPath,
       fullTranscript: fullTranscript ?? this.fullTranscript,
       summary: summary ?? this.summary,
       actionItems: actionItems ?? this.actionItems,

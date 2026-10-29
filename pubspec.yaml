@@ -13,6 +13,7 @@ dependencies:
   # Edge AI - Local inference
   flutter_edge_ai: ^2.5.4
   flutter_edge_ai_litertlm: ^1.19.0
+  flutter_edge_ai_speech: ^0.5.12
 
   # State management
   flutter_riverpod: ^3.4.3

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/model/model_service.dart';
+import '../../../core/ai/stt_service.dart';
 
 class DownloadCheckScreen extends StatefulWidget {
   const DownloadCheckScreen({super.key});
@@ -32,10 +33,10 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
     setState(() => isChecking = true);
     try {
       final llm = await ModelService.instance.isModelInstalled();
-      // Whisper check - for now assume same check or can be enhanced
+      final whisper = await SttService.instance.isInstalled();
       setState(() {
         llmReady = llm;
-        whisperReady = llm; // Simplified - can be enhanced with separate check
+        whisperReady = whisper;
         isChecking = false;
       });
     } catch (e) {
@@ -63,11 +64,36 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
         );
       }
       if (!whisperReady) {
-        // Whisper would use flutter_edge_ai_speech API
-        setState(() {
-          whisperProgress = 1.0;
-          whisperReady = true;
-        });
+        // Idempotent: skips files already on disk and (re-)sets the model as
+        // the active STT model.
+        await SttService.instance.install(
+          onModelProgress: (progress) {
+            if (!mounted) return;
+            setState(() {
+              whisperProgress = progress / 100.0;
+              if (progress >= 100) {
+                whisperReady = true;
+              }
+            });
+          },
+          onTokenizerProgress: (progress) {
+            // Tokenizer (~2 MB) downloads after the model — keep the bar at
+            // its highest value instead of jumping backwards.
+            if (!mounted) return;
+            setState(() {
+              final tokenizerProgress = progress / 100.0;
+              if (tokenizerProgress > whisperProgress) {
+                whisperProgress = tokenizerProgress;
+              }
+            });
+          },
+        );
+        if (mounted) {
+          setState(() {
+            whisperReady = true;
+            whisperProgress = 1.0;
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -171,14 +197,16 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                 const SizedBox(height: AppSpacing.spaceLg),
                 ModelDownloadCard(
                   title: 'Speech-to-Text Engine',
-                  subtitle: 'Whisper Small int8',
+                  subtitle: 'Whisper Tiny',
                   status: whisperReady
                       ? ModelDownloadStatus.ready
                       : isDownloading
                       ? ModelDownloadStatus.downloading
                       : ModelDownloadStatus.pending,
                   progress: whisperProgress,
-                  sizeText: whisperReady ? '140 MB / 140 MB' : '0 MB / 140 MB',
+                  sizeText: whisperReady
+                      ? '151 MB / 151 MB'
+                      : '${(whisperProgress * 151).toInt()} MB / 151 MB',
                 ),
                 const SizedBox(height: AppSpacing.spaceMd),
                 ModelDownloadCard(

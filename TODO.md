@@ -13,22 +13,20 @@
 - [x] Create onboarding screens (DownloadCheckScreen, PrivacyInfoScreen)
 - [x] Create meeting screens (HomeScreen, RecordingScreen, ProcessingScreen, MeetingDetailScreen)
 - [x] Update main.dart with Riverpod and GoRouter
+- [x] Implement audio recording with record package (16 kHz mono WAV)
+- [x] Implement local storage for meetings (shared_preferences/path_provider)
+- [x] Implement model download functionality (LLM + Whisper with progress)
+- [x] Add error handling
+- [x] Add required permissions (Android manifest, iOS Info.plist)
 
 ## In Progress
-- [ ] Run flutter pub get
-- [ ] Format code with dart format
-- [ ] Run flutter analyze and fix issues
-- [ ] Test basic app structure
+- [ ] Test STT + LLM pipeline on device/simulator
 
 ## Pending
-- [ ] Implement actual audio recording with record package
-- [ ] Implement Whisper STT integration
-- [ ] Implement LLM processing pipeline
-- [ ] Implement model download functionality
-- [ ] Implement local storage for meetings
-- [ ] Add error handling
-- [ ] Add loading states
-- [ ] Test on device/emulator
+- [ ] Parse LLM analysis JSON responses (summary/keyPoints/actionItems/speakerSegments currently canned)
+- [ ] Language picker on RecordingScreen (Whisper output language; 'auto' falls back to 'en')
+- [ ] Live/streaming transcription during recording (currently batch after stop)
+- [ ] Evaluate Whisper base int8 (~142 MB) vs Tiny for multilingual accuracy
 - [ ] Add app icons and splash screen
 
 ## Notes
@@ -36,35 +34,9 @@
 - All processing must be 100% local/offline
 - Using Private Ambient Intelligence design system
 
-## Phase 7: Core Functionality Implementation (Current)
-- [ ] 7.1 Implement audio recording with record package
-- [ ] 7.2 Implement local storage for meetings (shared_preferences/path_provider)
-- [ ] 7.3 Enhance AI services integration
-- [ ] 7.4 Implement model download logic
-- [ ] 7.5 Connect UI to real functionality
-- [ ] 7.6 Add permissions handling
-
-## Phase 8: UI Integration & Polish (Current)
-- [ ] 8.1 Connect RecordingScreen to AudioRecorderService
-- [ ] 8.2 Connect HomeScreen to MeetingStorage/Providers
-- [ ] 8.3 Connect ProcessingScreen to actual pipeline
-- [ ] 8.4 Connect MeetingDetailScreen to real data
-- [ ] 8.5 Update providers to use storage
-- [ ] 8.6 Add error handling and loading states
-- [ ] 8.7 Update UI to use real data flow
-
-## Phase 9: Polish, Permissions & Testing (Current)
-- [ ] 9.1 Add required permissions to Android/iOS manifests
-- [ ] 9.2 Fix analysis warnings
-- [ ] 9.3 Improve error handling
-- [ ] 9.4 Add loading indicators
-- [ ] 9.5 Test app structure
-- [ ] 9.6 Final documentation update
-
-## Phase 10: UI Redesign to match exact designs (Current)
-- [ ] 10.1 Create onboarding storage and provider
-- [ ] 10.2 Update router with first-run redirect
-- [ ] 10.3 Redesign PrivacyInfoScreen to match privacy_onboarding design
-- [ ] 10.4 Redesign HomeScreen to match meetings_dashboard design
-- [ ] 10.5 Create/update UI components with icon fallbacks
-- [ ] 10.6 Review and fix all screens for icon compatibility
+## Phase History (completed)
+- Phase 7: Core functionality (recording, storage, AI services, downloads, permissions)
+- Phase 8: UI integration (all screens connected to real services/providers)
+- Phase 9: Polish, permissions & analysis fixes
+- Phase 10: UI redesign to match exact designs (privacy onboarding, meetings dashboard, icon fallbacks)
+- STT integration (2026-10-29): Whisper via flutter_edge_ai_speech, real transcription pipeline

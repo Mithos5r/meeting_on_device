@@ -54,6 +54,17 @@ flutter run
 ## Notes
 - Add notes here as we encounter issues or learn things
 
+## Update - STT Integration (2026-10-29)
+Whisper STT integrated end-to-end via flutter_edge_ai_speech 0.5.12:
+- main.dart now bootstraps `FlutterEdgeAi.initialize` with `LiteRtLmEngine` + `LiteRtSttBackend` (previously never initialized)
+- SttService real implementation: install (idempotent, re-activates across restarts), transcribeAudio (WAV → PCM → 30s/5s chunks → per-chunk transcribe → overlap-aware merge), recognizer closed in finally
+- WavUtils: robust WAV parsing (extra chunks, odd padding) + 16 kHz/mono/16-bit validation; ChunkProcessor now chunks PCM, not raw file bytes
+- DownloadCheckScreen downloads Whisper Tiny (~151 MB) with real progress
+- ProcessingScreen runs the real pipeline (STT + LLM analysis with fallback summary when the LLM is unavailable); failed meetings are saved with error status
+- MeetingSession gained `audioPath`; RecordingScreen stores the recording path
+- Android minSdk raised to 30 (speech requirement)
+- Design note: model_download_check design says "Whisper Small int8 / 140 MB" but the configured model is Whisper Tiny / 151 MB — UI labels reflect the real model. Whisper base int8 (~142 MB) is the closer multilingual option if more accuracy is needed.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

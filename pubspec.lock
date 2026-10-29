@@ -310,6 +310,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
+  flutter_edge_ai_speech:
+    dependency: "direct main"
+    description:
+      name: flutter_edge_ai_speech
+      sha256: bfcff2581fb6035f7ea51b7171c620c9368c588501ca190674cc6499b2280178
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.12"
   flutter_foreground_task:
     dependency: "direct main"
     description:

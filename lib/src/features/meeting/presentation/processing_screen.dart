@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/ai/ai_manager.dart';
+import '../../../core/ai/llm_service.dart';
+import '../../../core/ai/stt_service.dart';
 import '../providers/meeting_provider.dart';
 import '../models/meeting_session.dart';
 
@@ -17,6 +20,7 @@ class ProcessingScreen extends ConsumerStatefulWidget {
 
 class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
   int _currentStep = 0;
+  String? _sttProgressLabel;
 
   final List<Map<String, String>> _steps = [
     {
@@ -43,32 +47,111 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
     _processMeeting();
   }
 
-  void _processMeeting() async {
-    for (int i = 0; i < _steps.length; i++) {
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted) {
-        setState(() {
-          _currentStep = i + 1;
-        });
-      }
-    }
-    await Future.delayed(const Duration(seconds: 1));
+  void _setStep(int step) {
+    if (!mounted) return;
+    setState(() => _currentStep = step);
+  }
 
-    final currentMeeting = ref.read(currentMeetingProvider);
-    if (currentMeeting != null && mounted) {
-      final completedMeeting = currentMeeting.copyWith(
+  Future<void> _processMeeting() async {
+    final meeting = ref.read(currentMeetingProvider);
+
+    if (meeting == null) {
+      if (mounted) context.go(AppRouter.home);
+      return;
+    }
+
+    try {
+      // Step 1: segmentation (30 s windows, 5 s overlap) — instant, it runs
+      // inside the STT call below; the tile flips to completed right away.
+      _setStep(1);
+
+      // Step 2: transcription — real per-chunk progress.
+      _setStep(2);
+      var transcript = '';
+      final audioPath = meeting.audioPath;
+      if (audioPath != null) {
+        transcript = await SttService.instance.transcribeAudio(
+          audioPath,
+          language: meeting.language,
+          onProgress: (progress) {
+            if (!mounted) return;
+            final chunksDone = (progress * 100).round();
+            setState(() {
+              _sttProgressLabel =
+                  'Transcribing… $chunksDone% (audio never leaves this device)';
+            });
+          },
+        );
+      }
+
+      // Steps 3-4: LLM diarization + structured minutes. Falls back to a
+      // transcript excerpt when the LLM is not downloaded/loaded.
+      _setStep(3);
+      var summary = _fallbackSummary(transcript);
+      var actionItems = <ActionItem>[];
+      try {
+        await AiManager.instance.loadModels();
+        final analysis = await LlmService().analyzeMeeting(transcript);
+        if (analysis.summary.isNotEmpty) {
+          summary = analysis.summary;
+        }
+        actionItems = analysis.actionItems
+            .asMap()
+            .entries
+            .map(
+              (e) => ActionItem(
+                id: '${meeting.id}-action-${e.key}',
+                description: e.value,
+              ),
+            )
+            .toList();
+      } catch (_) {
+        // LLM unavailable — the transcript is still saved with its fallback
+        // summary; the Q&A tab will report the missing model.
+      }
+
+      // Analysis covers both LLM steps — mark everything completed.
+      _setStep(_steps.length);
+      await Future.delayed(const Duration(milliseconds: 600));
+
+      final completedMeeting = meeting.copyWith(
         status: MeetingStatus.completed,
         completedAt: DateTime.now(),
-        summary: 'Meeting discussed key topics and action items were assigned.',
-        fullTranscript: 'Full transcript would be generated here...',
+        fullTranscript: transcript,
+        summary: summary,
+        actionItems: actionItems,
       );
       await ref.read(meetingProvider.notifier).addMeeting(completedMeeting);
       ref.read(currentMeetingProvider.notifier).value = null;
-    }
 
-    if (mounted) {
-      context.go(AppRouter.home);
+      if (mounted) {
+        context.go(AppRouter.home);
+      }
+    } catch (e) {
+      // Save the failed meeting so the user keeps a record of it.
+      final failedMeeting = meeting.copyWith(
+        status: MeetingStatus.error,
+        completedAt: DateTime.now(),
+        summary: 'Processing failed: $e',
+      );
+      await ref.read(meetingProvider.notifier).addMeeting(failedMeeting);
+      ref.read(currentMeetingProvider.notifier).value = null;
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Meeting processing failed: $e')),
+        );
+        context.go(AppRouter.home);
+      }
     }
+  }
+
+  /// First few sentences of the transcript, used when the LLM is unavailable.
+  String _fallbackSummary(String transcript) {
+    if (transcript.isEmpty) return 'No speech detected in the recording.';
+    final sentences = transcript.split(RegExp(r'[.!?]+\s'));
+    final excerpt = sentences.take(3).join('. ').trim();
+    return excerpt.isEmpty ? transcript : excerpt;
   }
 
   @override
@@ -121,7 +204,9 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
                   }
                   return ProcessingStepTile(
                     title: _steps[index]['title']!,
-                    subtitle: _steps[index]['subtitle'],
+                    subtitle: index == _currentStep
+                        ? (_sttProgressLabel ?? _steps[index]['subtitle'])
+                        : _steps[index]['subtitle'],
                     status: status,
                     isLast: index == _steps.length - 1,
                   );

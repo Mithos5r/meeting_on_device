@@ -165,6 +165,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         createdAt: DateTime.now(),
         durationMs: _seconds * 1000,
         language: 'auto',
+        audioPath: path,
         status: MeetingStatus.processing,
       );
 
