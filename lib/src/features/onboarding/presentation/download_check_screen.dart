@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/model/model_service.dart';
-import '../../../core/ai/ai_manager.dart';
 
 class DownloadCheckScreen extends StatefulWidget {
   const DownloadCheckScreen({super.key});
