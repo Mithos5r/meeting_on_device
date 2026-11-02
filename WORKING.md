@@ -425,6 +425,23 @@ away) surfaced two real bugs:
   recording starts from a full reset (_seconds, _isPaused,
   _pendingNotes).
 
+## Update - Fase 7: delete-all in Settings (2026-11-02) — plan complete
+AppReset.wipeAll() (core/storage/app_reset.dart), order matters: close our
+live LLM handles → uninstall registrations (LLM by NAME — active (possibly
+custom) + default; STT via uninstallStt() which always targets the ACTIVE
+model) → reset in-memory service state to defaults → delete
+Documents/{models,audio,meetings} + the legacy meetings.json and its .bak
+→ prefs.clear() (language, onboarding, custom selection).
+Settings gains a destructive zone: "Delete all content" opens a popup
+detailing the FULL scope (meetings/notes/transcripts, audio, downloaded
+models — must be re-downloaded —, preferences) with a no-undo warning; on
+confirm: wipe → invalidate meetingProvider (reloads empty) →
+resetOnboarding() → context.go(privacyInfo) — the router redirect then
+enforces the fresh-install flow (privacy → download-check) because the
+flag is false and the models are gone.
+All 7 phases of plan_de_accion.md are now implemented; the tracking table
+was also cleaned of leftover duplicate rows.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

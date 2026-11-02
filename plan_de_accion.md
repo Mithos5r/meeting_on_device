@@ -11,17 +11,16 @@
 | Fase | Estado |
 |---|---|
 | 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo verificado |
-| 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
-| 3 — Persistencia por reunión | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
-| 4 — Detalle (UX) | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
-| 5 — Grabación en vivo | ✅ Completada (2026-11-02) — **verificada por el usuario** (waveform real + notas) |
-| 6 — Models a fondo | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
-| 2 — Idioma end-to-end | Pendiente |
-| 3 — Persistencia por reunión | Pendiente |
-| 4 — Detalle (UX) | Pendiente |
-| 5 — Grabación en vivo | Pendiente |
-| 6 — Models a fondo | Pendiente |
-| 7 — Settings: borrar todo | Pendiente |
+| 2 — Idioma end-to-end | ✅ Completada + hotfix de contexto (2026-11-02) |
+| 3 — Persistencia por reunión | ✅ Completada (2026-11-02) |
+| 4 — Detalle (UX) | ✅ Completada (2026-11-02) |
+| 5 — Grabación en vivo | ✅ Completada y **verificada por el usuario** (waveform real + notas; 2 hotfixes de sensibilidad) |
+| 6 — Models a fondo | ✅ Completada + 2 rondas de hotfixes (2026-11-02) — swap STT tiny→base verificado por el usuario |
+| 7 — Settings: borrar todo | ✅ Completada (2026-11-02) |
+
+**Todas las fases del plan implementadas.** Pendiente únicamente la
+re-verificación por el usuario de los hotfixes de la Fase 6 (contador,
+chat multi-turno) y de las fases 6–7 (custom models, borrar todo).
 
 ---
 
@@ -323,18 +322,28 @@ valida y si está corrupto se repara. *(Pendiente de probar por el usuario.)*
 
 ---
 
-## FASE 7 — Settings: borrar todo
+## FASE 7 — Settings: borrar todo — ✅ Completada (2026-11-02)
 
-- Botón "Delete all content" con **popup que detalla el alcance**: reuniones,
-  notas, audios grabados, modelos LLM y STT descargados (defaults y customs),
-  preferencias (idioma, onboarding).
-- Al confirmar: `FlutterEdgeAi.uninstallModel()` + `uninstallStt()`, borrar
-  `Documents/{meetings,audio,models}`, `prefs.clear()`, y **navegar a la
-  pantalla inicial de onboarding** (reset completo del router, como recién
-  instalada).
+- **`AppReset.wipeAll()`** (nuevo, `core/storage/app_reset.dart`), con orden
+  que importa: cerrar handles vivos del LLM → desinstalar registros (LLM
+  **por nombre** — activo aunque sea custom + default; STT vía
+  `uninstallStt()` que siempre apunta al activo) → reset del estado
+  in-memory de los servicios a defaults → borrar `Documents/{models,audio,
+  meetings}` + el `meetings.json` legacy y su `.bak` (un wipe total es
+  total) → `prefs.clear()` (idioma, onboarding, customs).
+- Settings: nueva zona destructiva ("Delete all content") con **popup que
+  detalla TODO el alcance** (reuniones/notas/transcripts, audios, modelos
+  descargados — habrá que re-descargarlos —, preferencias) y advertencia
+  de que la app vuelve al setup inicial y no hay deshacer.
+- Tras confirmar: wipe → `ref.invalidate(meetingProvider)` (recarga desde
+  almacenamiento vacío) → `resetOnboarding()` → `context.go(privacyInfo)`
+  — el redirect del router ya fuerza el flujo de recién instalada
+  (privacy → download-check) porque el flag quedó en false y los modelos
+  ya no están.
 
 **Criterios de aceptación Fase 7**: tras borrar todo, la app arranca en el
-onboarding de descarga y el almacenamiento está limpio.
+onboarding de descarga y el almacenamiento está limpio. *(Pendiente de
+probar por el usuario.)*
 
 ---
 
