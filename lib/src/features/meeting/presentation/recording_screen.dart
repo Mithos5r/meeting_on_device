@@ -37,7 +37,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   final AudioRecorderService _recorder = AudioRecorderService();
   String? _recordingFileName;
 
-  String _meetingTitle = 'New Meeting';
   WhisperLanguage _language = kWhisperLanguages.first;
   String? _pinnedNoteTime;
 
@@ -198,7 +197,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     if (path != null) {
       final meeting = MeetingSession(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        title: _meetingTitle,
+        title: 'New Meeting', // the pipeline replaces it (LLM title/date)
         createdAt: DateTime.now(),
         durationMs: _seconds * 1000,
         language: _language.code,
@@ -219,35 +218,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     _noteToastTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _pinnedNoteTime = null);
     });
-  }
-
-  Future<void> _editTitle() async {
-    final controller = TextEditingController(text: _meetingTitle);
-    final edited = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit meeting title'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          inputFormatters: [DeadKeySanitizingFormatter()],
-          decoration: const InputDecoration(hintText: 'Meeting title'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (edited != null && edited.isNotEmpty && mounted) {
-      setState(() => _meetingTitle = edited);
-    }
   }
 
   Future<void> _pickLanguage() async {
@@ -329,6 +299,43 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
           style: AppTypography.headlineSm.copyWith(color: AppColors.onSurface),
         ),
         actions: [
+          // Language picker lives here now (moved from the old
+          // editable-title row, which is gone — the LLM titles meetings).
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.spaceSm),
+            child: GestureDetector(
+              onTap: _pickLanguage,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerHigh,
+                  borderRadius: AppRounded.borderRadiusFull,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.translate, size: 13, color: AppColors.tertiary),
+                    const SizedBox(width: 4),
+                    Text(
+                      _language.shortLabel,
+                      style: AppTypography.labelSm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Icon(
+                      Icons.expand_more,
+                      size: 14,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.paddingMd),
             child: Container(
@@ -370,8 +377,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildKeepAwakeBanner(),
-              const SizedBox(height: AppSpacing.spaceMd),
-              _buildTitleRow(),
               const SizedBox(height: AppSpacing.spaceMd),
               _buildTimerRow(),
               const SizedBox(height: AppSpacing.spaceSm),
@@ -428,80 +433,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildTitleRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: GestureDetector(
-            onTap: _editTitle,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _meetingTitle,
-                    style: AppTypography.headlineSm.copyWith(
-                      color: AppColors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.spaceSm),
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    size: 16,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.spaceSm),
-        GestureDetector(
-          onTap: _pickLanguage,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainer,
-              borderRadius: AppRounded.borderRadiusFull,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.translate,
-                  size: 13,
-                  color: AppColors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  _language.shortLabel,
-                  style: AppTypography.labelSm.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                Icon(
-                  Icons.expand_more,
-                  size: 14,
-                  color: AppColors.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 

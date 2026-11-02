@@ -293,6 +293,26 @@ analyzed over their opening (~5 min of speech); the full transcript is
 still saved and searchable. Bigger windows arrive with custom models
 (Fase 6); map-reduce analysis is a possible future improvement.
 
+## Update - Fase 4: meeting detail UX (2026-11-02)
+- 'Share Text' -> 'Share Summary' (it shares the summary; label lied)
+- Meeting title moved to the AppBar: tap it (or the pencil beside it) to
+  rename via bottom sheet (TextField, 80-char cap, dead-key sanitizer,
+  keyboard-aware padding); persists through updateMeeting. The body keeps
+  badge + metadata + export row.
+- RecordingScreen: the editable title row is GONE (the LLM titles
+  meetings; user renames from the detail) — the language picker pill
+  moved to the AppBar next to the Offline pill; _editTitle/_meetingTitle
+  removed; the initial session title is a placeholder the pipeline always
+  overwrites (LLM title or date fallback)
+- Speaker Breakdown: each speaker card now shows the LLM-assigned
+  conversational role (Fase 2 data, matched by name) under the name, in
+  the transcript's language; participant count was already in the header
+- Chat input: the decorative dictation mic is gone — the left badge is now
+  an AI marker (Icons.auto_awesome, primary color)
+- New 'Notes' card in the Summary tab (between Action Items and Speaker
+  Breakdown) rendering the recording notes as simple bullets; hidden when
+  the meeting has none (Fase 5 creates them)
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

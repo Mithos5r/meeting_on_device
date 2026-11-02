@@ -68,6 +68,80 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
         .updateMeeting(meeting.copyWith(actionItems: items));
   }
 
+  /// Rename the meeting via a bottom sheet. The title is LLM-generated on
+  /// first processing; the user can always adjust it here.
+  Future<void> _editTitle(MeetingSession meeting) async {
+    final controller = TextEditingController(text: meeting.title);
+    final edited = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        void submit() => Navigator.pop(sheetContext, controller.text.trim());
+        return Padding(
+          padding: EdgeInsets.only(
+            left: AppSpacing.paddingMd,
+            right: AppSpacing.paddingMd,
+            top: AppSpacing.paddingLg,
+            bottom:
+                MediaQuery.of(sheetContext).viewInsets.bottom +
+                AppSpacing.paddingLg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Rename meeting',
+                style: AppTypography.headlineSm.copyWith(
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                inputFormatters: [
+                  DeadKeySanitizingFormatter(),
+                  LengthLimitingTextInputFormatter(80),
+                ],
+                decoration: const InputDecoration(
+                  hintText: 'Meeting title',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                style: AppTypography.bodyMd.copyWith(
+                  color: AppColors.onSurface,
+                ),
+                onSubmitted: (_) => submit(),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  TextButton(onPressed: submit, child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (edited != null && edited.isNotEmpty && edited != meeting.title) {
+      await ref
+          .read(meetingProvider.notifier)
+          .updateMeeting(meeting.copyWith(title: edited));
+    }
+  }
+
   Future<void> _ask(MeetingSession meeting) async {
     final question = _chatController.text.trim();
     if (question.isEmpty || _asking) return;
@@ -227,6 +301,32 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
           icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
           onPressed: () => context.pop(),
         ),
+        // The meeting title lives in the app bar now — tap it (or the
+        // pencil) to rename via a bottom sheet.
+        title: GestureDetector(
+          onTap: () => _editTitle(meeting),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  meeting.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.headlineSm.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,13 +339,6 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildProcessedBadge(),
-                const SizedBox(height: AppSpacing.spaceSm),
-                Text(
-                  meeting.title,
-                  style: AppTypography.headlineMd.copyWith(
-                    color: AppColors.onSurface,
-                  ),
-                ),
                 const SizedBox(height: AppSpacing.spaceSm),
                 _buildMetadataRow(meeting),
                 const SizedBox(height: AppSpacing.spaceMd),
@@ -389,7 +482,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
             () => _exportMarkdown(meeting),
           ),
           const SizedBox(width: AppSpacing.spaceSm),
-          pill('Share Text', Icons.share, () => _shareText(meeting)),
+          pill('Share Summary', Icons.share, () => _shareText(meeting)),
           const SizedBox(width: AppSpacing.spaceSm),
           pill('Export Audio', Icons.audio_file, () => _exportAudio(meeting)),
         ],
@@ -557,6 +650,10 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
           const SizedBox(height: AppSpacing.spaceLg),
           _buildActionItems(meeting),
           const SizedBox(height: AppSpacing.spaceLg),
+          if (meeting.notes.isNotEmpty) ...[
+            _buildNotesCard(meeting),
+            const SizedBox(height: AppSpacing.spaceLg),
+          ],
           if (meeting.speakerSegments.isNotEmpty) ...[
             _buildSpeakerBreakdown(meeting),
             const SizedBox(height: AppSpacing.spaceLg),
@@ -737,6 +834,71 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     );
   }
 
+  /// The LLM-assigned conversational role for [speaker], if any (matched
+  /// by name against the analysis output).
+  String? _speakerRole(MeetingSession meeting, String speaker) {
+    for (final role in meeting.speakerRoles) {
+      if (role.name == speaker) return role.role;
+    }
+    return null;
+  }
+
+  /// Free-form notes written during the recording (Fase 5 creates them;
+  /// pre-existing meetings simply have none and skip this card).
+  Widget _buildNotesCard(MeetingSession meeting) {
+    return _cardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardHeader(
+            icon: Icons.edit_note,
+            iconBackground: AppColors.surfaceContainerHigh,
+            iconColor: AppColors.tertiary,
+            title: 'Notes',
+            trailing: Text(
+              '${meeting.notes.length}',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          ...meeting.notes.map(
+            (note) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.tertiary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  Expanded(
+                    child: Text(
+                      note,
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSpeakerBreakdown(MeetingSession meeting) {
     // Talk share per speaker, approximated by attributed text length.
     final totals = <String, int>{};
@@ -834,6 +996,9 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
                 .where((s) => s.speakerId == speaker)
                 .toList();
             final bio = segments.map((s) => s.text).join(' ');
+            // The LLM-assigned conversational role (Fase 2 data): what
+            // this person did in the meeting.
+            final role = _speakerRole(meeting, speaker);
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
               child: Container(
@@ -888,6 +1053,18 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
                               ),
                             ],
                           ),
+                          if (role != null && role.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              role,
+                              style: AppTypography.bodySm.copyWith(
+                                color: AppColors.tertiary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                           const SizedBox(height: 2),
                           Text(
                             bio,
@@ -1030,6 +1207,8 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
           ),
           child: Row(
             children: [
+              // Local AI marker — the old decorative dictation mic did
+              // nothing.
               Container(
                 width: 40,
                 height: 40,
@@ -1038,9 +1217,9 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
                   borderRadius: AppRounded.borderRadiusXl,
                 ),
                 child: const Icon(
-                  Icons.mic,
+                  Icons.auto_awesome,
                   size: 20,
-                  color: AppColors.onSurfaceVariant,
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: AppSpacing.spaceSm),

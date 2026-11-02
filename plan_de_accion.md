@@ -13,6 +13,7 @@
 | 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo verificado |
 | 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 3 — Persistencia por reunión | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
+| 4 — Detalle (UX) | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -177,35 +178,39 @@ reuniones existentes deben seguir ahí — migradas a `Documents/meetings/`.)*
 
 ---
 
-## FASE 4 — Detalle de la reunión (UX)
+## FASE 4 — Detalle de la reunión (UX) — ✅ Completada (2026-11-02)
 
-### 4.1 "Share Text" → "Share Summary" (`meeting_detail_screen.dart:370`)
-- Solo renombrar el label (comparte el summary, comportamiento igual).
+### 4.1 "Share Text" → "Share Summary" — ✅
+- Label corregido (`meeting_detail_screen.dart`); comparte el summary como
+  siempre.
 
-### 4.2 Título al AppBar + edición
-- Quitar el título del body (líneas ~221-226; badge y metadata se quedan).
-- AppBar con el título + botón de editar → **bottom sheet** con TextField →
-  `updateMeeting` + persistir. Límite razonable de longitud.
-- Quitar la edición de título de la RecordingScreen (el row editable
-  desaparece; el título real lo genera el LLM y es editable solo en detalle).
+### 4.2 Título al AppBar + edición — ✅
+- Título fuera del body; en el AppBar, clicable (con lápiz) → **bottom
+  sheet** de renombrado: TextField con límite 80, sanitizador de acentos,
+  padding consciente del teclado; persiste vía `updateMeeting`.
+- RecordingScreen: el row editable de título **desaparece** (el LLM pone
+  el título; el usuario renombra desde el detalle). El pill de idioma se
+  movió al AppBar (junto al de Offline). `_editTitle`/`_meetingTitle`
+  eliminados; el título inicial de la sesión es un placeholder que el
+  pipeline siempre sobreescribe.
 
-### 4.3 Speaker Breakdown: roles y count
-- El count ya sale ("N Participants"). Añadir el **rol** de cada speaker
-  (campo nuevo del LLM) en las tarjetas de cada participante, bajo el nombre.
-- Contenido en el idioma del transcript (viene del prompt de la Fase 2).
+### 4.3 Speaker Breakdown: roles y count — ✅
+- El count ya estaba ("N Participants"). Cada tarjeta muestra ahora el
+  **rol** asignado por el LLM (datos de la Fase 2, matching por nombre),
+  bajo el nombre, en el idioma del transcript.
 
-### 4.4 Chat input
-- Quitar el botón decorativo de micro (`meeting_detail_screen.dart:1009-1021`).
-- El contenedor izquierdo pasa a llevar un **icono de IA** (Material estándar:
-  `Icons.auto_awesome` o `Icons.psychology` — regla de fallbacks de iconos).
+### 4.4 Chat input — ✅
+- Micro decorativo eliminado; el badge izquierdo es un marcador de IA
+  (`Icons.auto_awesome`, color primary).
 
-### 4.5 Sección "Notes" en el tab Summary
-- Nueva tarjeta (mismo estilo de card) bajo Action Items con la lista de notas
-  tal cual se escribieron; se oculta si no hay notas.
+### 4.5 Sección "Notes" en el tab Summary — ✅
+- Nueva tarjeta entre Action Items y Speaker Breakdown con las notas como
+  bullets; oculta si no hay (la Fase 5 las crea).
 
 **Criterios de aceptación Fase 4**: el título se edita desde el appbar y
-persiste; los pills dicen Share Summary; sin botón de micro en el chat; las
-notas se ven en el detalle.
+persiste; el pill dice Share Summary; sin micro en el chat; los roles se
+ven en Speaker Breakdown. *(Pendiente de probar por el usuario — las notas
+se verán al llegar la Fase 5.)*
 
 ---
 
