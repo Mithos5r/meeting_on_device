@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/ui/theme/theme.dart';
 import 'src/core/router/app_router.dart';
+import 'src/core/model/model_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,10 @@ Future<void> main() async {
     inferenceEngines: [LiteRtLmEngine()],
     sttBackends: [LiteRtSttBackend()],
   );
+
+  // Restore any custom model selection BEFORE anything checks, downloads
+  // or loads models — the services then converge to what the user chose.
+  await ModelPreferences.applyAtStartup();
 
   runApp(const ProviderScope(child: MainApp()));
 }

@@ -82,3 +82,44 @@ final class GemmaModel extends ModelConfig {
 
 /// The model the app ships with by default.
 const ModelConfig kDefaultModel = GemmaModel();
+
+/// A user-supplied LiteRT-LM model pointed at a DIRECT HuggingFace file
+/// URL (`…/resolve/main/<file>.litertlm`, public — no token). The engine
+/// drives generation from the container, so the run parameters mirror the
+/// default Gemma export; the file name is derived from the URL.
+final class CustomLlmModel extends ModelConfig {
+  CustomLlmModel({required this.url}) : fileName = url.split('/').last;
+
+  @override
+  final String url;
+
+  @override
+  final String fileName;
+
+  @override
+  ModelType get modelType => ModelType.gemma4;
+
+  @override
+  ModelFileType get fileType => ModelFileType.litertlm;
+
+  @override
+  int get contextTokens => 2048;
+
+  @override
+  int get maxOutputTokens => 512;
+
+  @override
+  int get topK => 1;
+
+  @override
+  PreferredBackend get preferredBackend => PreferredBackend.gpu;
+
+  @override
+  double get sizeBytes => 0; // unknown until downloaded
+
+  @override
+  String get displayName => 'Custom LLM';
+
+  @override
+  String get sizeLabel => 'HF file';
+}

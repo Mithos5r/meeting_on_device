@@ -281,6 +281,15 @@ Future<void> downloadHealthyFile({
   void Function(int progress)? onProgress,
   int maxAttempts = 3,
 }) async {
+  // Already on disk and healthy — swapping to a model that was downloaded
+  // before, or re-registering after an interrupted swap: nothing to fetch.
+  if (await destination.exists() && await healthCheck(destination)) {
+    final stalePart = File('${destination.path}.part');
+    if (await stalePart.exists()) {
+      await stalePart.delete();
+    }
+    return;
+  }
   for (var attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1) {
       // The bytes of the previous attempt are suspect — never resume them.

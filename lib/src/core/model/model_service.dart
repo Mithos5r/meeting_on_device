@@ -88,6 +88,64 @@ class ModelService {
     return _model!;
   }
 
+  /// Switch the active LLM to [newConfig]: download it (instant when its
+  /// file is already on disk and healthy), close the live model/chat,
+  /// register + activate the new one, then uninstall the OLD model and
+  /// delete its file — the package's uninstall works by name and never
+  /// touches files installed `fromFile` (they are ours to delete).
+  ///
+  /// The caller persists the selection (ModelPreferences) once this
+  /// returns — a failure leaves the previous model untouched.
+  Future<void> swapTo(
+    ModelConfig newConfig, {
+    required void Function(int progress) onProgress,
+  }) async {
+    if (newConfig.fileName == config.fileName) {
+      // Same model — just make sure it is healthy/installed.
+      await downloadModel(onProgress: onProgress);
+      return;
+    }
+
+    final oldFileName = config.fileName;
+    final modelsDir = await appModelsDirectory();
+    final newFile = File('${modelsDir.path}/${newConfig.fileName}');
+
+    await runInstallWithStallGuard(
+      run: (touch, token) async {
+        await downloadHealthyFile(
+          url: Uri.parse(newConfig.url),
+          destination: newFile,
+          healthCheck: isHealthyModelFile,
+          touch: touch,
+          cancelToken: token,
+          onProgress: onProgress,
+        );
+        // Close OUR live handles first — the old model may stay open in
+        // the engine, but nothing of ours references it afterwards.
+        await dispose();
+        touch(); // registration stays inside the watchdog window
+        await FlutterEdgeAi.installModel(
+          modelType: newConfig.modelType,
+          fileType: newConfig.fileType,
+        ).fromFile(newFile.path).withCancelToken(token).install();
+        // The new model is active now — uninstalling the old one by name
+        // cannot touch it.
+        if (oldFileName != newConfig.fileName) {
+          if (await FlutterEdgeAi.isModelInstalled(oldFileName)) {
+            await FlutterEdgeAi.uninstallModel(oldFileName);
+          }
+          final oldFile = File('${modelsDir.path}/$oldFileName');
+          if (await oldFile.exists()) {
+            await oldFile.delete();
+          }
+        }
+      },
+      timeout: const Duration(seconds: 150),
+    );
+
+    config = newConfig;
+  }
+
   Future<InferenceChat> createChat({required String systemInstruction}) async {
     if (_model == null) {
       throw StateError('Model not loaded. Call loadModel() first.');

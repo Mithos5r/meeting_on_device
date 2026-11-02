@@ -24,13 +24,27 @@ class SttService {
 
   final ChunkProcessor _chunkProcessor;
 
-  /// Whether a Whisper model is installed — the current default (base) OR
-  /// the legacy tiny from pre-base installs, so those keep working.
+  /// Custom STT target swapped in from the Models screen (persisted via
+  /// ModelPreferences). When set, it is what install()/self-heal converge
+  /// to and what transcribeAudio uses; null = the default (Whisper Base).
+  /// The tokenizer URL accompanies it — custom models may ship their own.
+  String? customModelUrl;
+  String? customTokenizerUrl;
+
+  String? get customModelFileName => customModelUrl?.split('/').last;
+
+  /// Whether a Whisper model is installed — the custom selection, the
+  /// current default (base) OR the legacy tiny from pre-base installs.
   Future<bool> isInstalled() async => await installedModelFileName() != null;
 
-  /// The installed STT model file name: the current default (base) or the
-  /// legacy tiny from earlier installs. `null` when none is installed.
+  /// The installed STT model file name: the custom selection (when
+  /// registered), the current default (base) or the legacy tiny. `null`
+  /// when none is installed.
   Future<String?> installedModelFileName() async {
+    final custom = customModelFileName;
+    if (custom != null && await FlutterEdgeAi.isModelInstalled(custom)) {
+      return custom;
+    }
     if (await FlutterEdgeAi.isModelInstalled(kWhisperModel.modelFileName)) {
       return kWhisperModel.modelFileName;
     }
@@ -42,37 +56,49 @@ class SttService {
     return null;
   }
 
+  /// The (fileName, url) this install converges to: the custom selection
+  /// when set; otherwise the model actually installed (an existing tiny
+  /// keeps self-healing in place); the current default for fresh installs.
+  Future<(String, String)> _activeTarget() async {
+    final custom = customModelFileName;
+    if (custom != null) return (custom, customModelUrl!);
+    final installed = await installedModelFileName();
+    if (installed != null && installed == kWhisperModel.legacyTinyFileName) {
+      return (installed, kWhisperModel.legacyTinyUrl);
+    }
+    return (kWhisperModel.modelFileName, kWhisperModel.modelUrl);
+  }
+
+  String get _activeTokenizerUrl =>
+      customTokenizerUrl ?? kWhisperModel.tokenizerUrl;
+
   /// Download and activate the Whisper model + tokenizer.
   ///
   /// Idempotent AND self-healing in both directions:
-  /// - already installed → the files are health-checked (the package only
-  ///   verifies existence, so a corrupt file registers fine and explodes at
-  ///   load time); a bad file is re-downloaded **in place**, on the path the
-  ///   manager's records point at — no reinstall, no record surgery;
-  /// - fresh install → every file is health-checked BEFORE registration
-  ///   (bounded retries), so a garbage body can never be registered.
+  /// - target already installed → the files are health-checked (the
+  ///   package only verifies existence, so a corrupt file registers fine
+  ///   and explodes at load time); a bad file is re-downloaded **in
+  ///   place**, on the path the manager's records point at — no reinstall,
+  ///   no record surgery;
+  /// - target not installed (fresh install, or a swap interrupted after
+  ///   the old model was unregistered) → every file is health-checked
+  ///   BEFORE registration (bounded retries), so a garbage body can never
+  ///   be registered.
   Future<void> install({
     void Function(int progress)? onModelProgress,
     void Function(int progress)? onTokenizerProgress,
   }) async {
     final modelsDir = await appModelsDirectory();
-    // Self-heal the model that is ACTUALLY installed — an existing tiny
-    // install keeps its tiny (and its manager records) — while fresh
-    // installs download the current default (base).
-    final installedFile = await installedModelFileName();
-    final modelFileName = installedFile ?? kWhisperModel.modelFileName;
-    final modelUrl = installedFile == kWhisperModel.legacyTinyFileName
-        ? kWhisperModel.legacyTinyUrl
-        : kWhisperModel.modelUrl;
-    final modelFile = File('${modelsDir.path}/$modelFileName');
+    final (targetFile, targetUrl) = await _activeTarget();
+    final modelFile = File('${modelsDir.path}/$targetFile');
     final tokenizerFile = File(
       '${modelsDir.path}/${kWhisperModel.tokenizerFileName}',
     );
 
-    final installed = installedFile != null;
-    var needModel = !installed;
-    var needTokenizer = !installed;
-    if (installed) {
+    final targetInstalled = await FlutterEdgeAi.isModelInstalled(targetFile);
+    var needModel = !targetInstalled;
+    var needTokenizer = !targetInstalled;
+    if (targetInstalled) {
       needModel = !(await isHealthyModelFile(modelFile));
       needTokenizer = !(await isHealthyTokenizerFile(tokenizerFile));
       if (!needModel && !needTokenizer) return;
@@ -102,7 +128,7 @@ class SttService {
         if (needModel) {
           await fetch(
             modelFile,
-            Uri.parse(modelUrl),
+            Uri.parse(targetUrl),
             isHealthyModelFile,
             onModelProgress,
           );
@@ -110,12 +136,12 @@ class SttService {
         if (needTokenizer) {
           await fetch(
             tokenizerFile,
-            Uri.parse(kWhisperModel.tokenizerUrl),
+            Uri.parse(_activeTokenizerUrl),
             isHealthyTokenizerFile,
             onTokenizerProgress,
           );
         }
-        if (!installed) {
+        if (!targetInstalled) {
           touch(); // local-file registration stays inside the window
           return FlutterEdgeAi.installStt()
               .modelFromFile(modelFile.path)
@@ -127,13 +153,107 @@ class SttService {
     );
   }
 
+  /// Switch the active STT model: download the new model + tokenizer
+  /// (instant when already healthy on disk; the tokenizer only
+  /// re-downloads when its URL changes), UNINSTALL the currently active
+  /// one — the package only removes the ACTIVE STT, so this MUST happen
+  /// before the new one is registered — then register + activate the new
+  /// model and delete the old model FILE (fromFile files are ours).
+  ///
+  /// The caller persists the selection (ModelPreferences) once this
+  /// returns — a failure leaves the previous model active.
+  Future<void> swapTo({
+    required String modelUrl,
+    required String tokenizerUrl,
+    void Function(int progress)? onModelProgress,
+    void Function(int progress)? onTokenizerProgress,
+  }) async {
+    final newFile = modelUrl.split('/').last;
+    final oldFile = await installedModelFileName();
+    final modelsDir = await appModelsDirectory();
+    final modelFile = File('${modelsDir.path}/$newFile');
+    final tokenizerFile = File(
+      '${modelsDir.path}/${kWhisperModel.tokenizerFileName}',
+    );
+    // The shared multilingual tokenizer covers tiny/base; a custom model
+    // may ship its own — only fetch it when the URL actually changes (or
+    // the current one is unhealthy).
+    final tokenizerChanges =
+        tokenizerUrl != _activeTokenizerUrl ||
+        !(await isHealthyTokenizerFile(tokenizerFile));
+
+    await runInstallWithStallGuard(
+      run: (touch, token) async {
+        Future<void> fetch(
+          File file,
+          Uri url,
+          Future<bool> Function(File file) healthy,
+          void Function(int progress)? onProgress,
+        ) {
+          return downloadHealthyFile(
+            url: url,
+            destination: file,
+            healthCheck: healthy,
+            touch: touch,
+            cancelToken: token,
+            onProgress: onProgress,
+          );
+        }
+
+        await fetch(
+          modelFile,
+          Uri.parse(modelUrl),
+          isHealthyModelFile,
+          onModelProgress,
+        );
+        if (tokenizerChanges) {
+          await fetch(
+            tokenizerFile,
+            Uri.parse(tokenizerUrl),
+            isHealthyTokenizerFile,
+            onTokenizerProgress,
+          );
+        }
+
+        // Remove the ACTIVE (old) STT first: its records — old model AND
+        // tokenizer — go, while fromFile files stay on disk (ours). The
+        // install below re-registers the (possibly replaced) tokenizer.
+        await FlutterEdgeAi.uninstallStt();
+
+        touch(); // registration stays inside the watchdog window
+        await FlutterEdgeAi.installStt()
+            .modelFromFile(modelFile.path)
+            .tokenizerFromFile(tokenizerFile.path)
+            .ofType(kWhisperModel.sttModelType)
+            .install();
+
+        // Delete the old model file (never the shared tokenizer slot).
+        if (oldFile != null && oldFile != newFile) {
+          final old = File('${modelsDir.path}/$oldFile');
+          if (await old.exists()) {
+            await old.delete();
+          }
+        }
+      },
+      // STT models are large (290 MB) — same generous window as the LLM.
+      timeout: const Duration(seconds: 150),
+    );
+
+    // Default again, or a custom selection?
+    final isDefault =
+        modelUrl == kWhisperModel.modelUrl &&
+        tokenizerUrl == kWhisperModel.tokenizerUrl;
+    customModelUrl = isDefault ? null : modelUrl;
+    customTokenizerUrl = isDefault ? null : tokenizerUrl;
+  }
+
   /// Transcribe a recorded 16 kHz mono 16-bit WAV meeting file.
   ///
   /// [language] is a bare lowercase Whisper code ('en', 'es', …). 'auto' is
   /// not a Whisper code — it maps to `null`, the model default. [onProgress]
   /// reports 0.0-1.0 as chunks complete.
   ///
-  /// The recognizer is closed in `finally`: `close()` frees the ~150 MB
+  /// The recognizer is closed in `finally`: `close()` frees the ~300 MB
   /// native model, and the next call rebuilds it from the active spec.
   Future<String> transcribeAudio(
     String audioPath, {
