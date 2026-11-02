@@ -313,6 +313,26 @@ still saved and searchable. Bigger windows arrive with custom models
   Breakdown) rendering the recording notes as simple bullets; hidden when
   the meeting has none (Fase 5 creates them)
 
+## Update - Fase 5: live waveform + recording notes (2026-11-02)
+- AudioRecorderService.loudnessStream(): record 5.2.1's
+  onAmplitudeChanged (dBFS) mapped to 0.0-1.0 (~[-45, 0] range, infinite
+  treated as silence), sampled every 160 ms — the screen never touches
+  the record package types.
+- AudioWaveformWidget accepts `levels` (live loudness, newest last): when
+  present the bars render the sound ACTUALLY being heard — no decorative
+  jitter in that mode; bars now right-aligned so the newest sample lands
+  on the right edge. Without levels it keeps the mockup jitter (collapsed
+  when not animating). Same visual style (pill bars, palette colors).
+- RecordingScreen: subscription starts when the recorder truly starts,
+  values ignored while paused, rolling buffer of 64; subscription
+  cancelled and buffer cleared on stop/reset/dispose.
+- Note button: bottom sheet with a writable box per tap (autofocus,
+  multi-line, dead-key sanitizer, keyboard-aware padding); only notes with
+  content are kept, the button shows a count ('Note · 2'), and the notes
+  ride along with MeetingSession.notes when recording stops (rendered by
+  the Fase 4 Notes card). The old 'Timestamp pinned' toast is gone —
+  notes carry no timestamps by design.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

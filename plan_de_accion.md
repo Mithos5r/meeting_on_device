@@ -14,6 +14,7 @@
 | 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 3 — Persistencia por reunión | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 4 — Detalle (UX) | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
+| 5 — Grabación en vivo | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -214,24 +215,32 @@ se verán al llegar la Fase 5.)*
 
 ---
 
-## FASE 5 — Grabación en vivo
+## FASE 5 — Grabación en vivo — ✅ Completada (2026-11-02)
 
-### 5.1 Waveform con las ondas reales
-- `record` 5.2.1 expone `onAmplitudeChanged(Duration interval)` →
-  `Stream<Amplitude>` (dBFS). `AudioRecorderService` lo expone (intervalo
-  ~150-200 ms) y `AudioWaveformWidget` pinta un buffer circular de amplitudes
-  reales (mapear dBFS aprox [-45..0] → altura de barra), manteniendo el estilo
-  visual del mockup archivado (`docs/design/old/active_recording/code.html`).
+### 5.1 Waveform con las ondas reales — ✅
+- `AudioRecorderService.loudnessStream()`: `onAmplitudeChanged` de record
+  5.2.1 (dBFS) → normalizado 0..1 (~[-45, 0], infinito = silencio), cada
+  160 ms — la pantalla no toca tipos del paquete.
+- `AudioWaveformWidget` acepta `levels` (loudness real, newest last): con
+  datos pinta **el sonido que se está oyendo** (sin jitter decorativo);
+  barras alineadas a la derecha (la muestra más nueva en el borde derecho).
+  Sin levels mantiene el jitter del mockup (colapsado al no animar). Mismo
+  estilo visual (pill bars, paleta del diseño).
+- Suscripción al arrancar el recorder de verdad; valores ignorados en
+  pausa; buffer de 64; cancelación y limpieza en stop/reset/dispose.
 
-### 5.2 Notas durante la grabación
-- Botón "Note" → **bottom sheet con TextField**; cada pulsación abre un
-  recuadro nuevo; la nota se guarda solo si tiene contenido (lista en memoria
-  de la pantalla).
-- Al parar, las notas se adjuntan a `MeetingSession.notes`.
-- Quitar el toast "Timestamp pinned" / `_pinNote` (las notas no llevan tiempo).
+### 5.2 Notas durante la grabación — ✅
+- Botón "Note" → **bottom sheet** con recuadro escribible por pulsación
+  (autofocus, multilínea, sanitizador de acentos, padding teclado-aware);
+  solo se guardan notas con contenido; el botón muestra contador
+  ("Note · 2"); al parar, las notas viajan en `MeetingSession.notes` (las
+  pinta la tarjeta Notes de la Fase 4).
+- El toast "Timestamp pinned" y todo su mecanismo, eliminados — las notas
+  no llevan timestamps por diseño.
 
-**Criterios de aceptación Fase 5**: el waveform reacciona a la voz real;
-las notas escritas aparecen en el detalle.
+**Criterios de aceptación Fase 5**: el waveform reacciona a la voz real
+(habla alto/bajo y las barras lo reflejan); las notas escritas aparecen en
+el detalle. *(Pendiente de probar por el usuario.)*
 
 ---
 

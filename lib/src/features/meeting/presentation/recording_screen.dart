@@ -27,7 +27,6 @@ class RecordingScreen extends ConsumerStatefulWidget {
 class _RecordingScreenState extends ConsumerState<RecordingScreen>
     with WidgetsBindingObserver {
   Timer? _timer;
-  Timer? _noteToastTimer;
   int _seconds = 0;
   bool _isPaused = false;
 
@@ -37,8 +36,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   final AudioRecorderService _recorder = AudioRecorderService();
   String? _recordingFileName;
 
+  /// Live waveform feed: normalized mic loudness, rolling buffer (newest
+  /// last, capped at 64 bars — the widget shows the newest on the right).
+  StreamSubscription<double>? _loudnessSub;
+  final List<double> _liveLevels = [];
+
+  /// Notes written during the recording; they ride along with the meeting
+  /// when recording stops (only notes with content are kept).
+  final List<String> _pendingNotes = [];
+
   WhisperLanguage _language = kWhisperLanguages.first;
-  String? _pinnedNoteTime;
 
   /// Set when the mic permission was refused — returning from Settings
   /// (app resume) retries the start once.
@@ -61,7 +68,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    _noteToastTimer?.cancel();
+    _loudnessSub?.cancel();
     WakelockPlus.disable();
     _recorder.dispose();
     super.dispose();
@@ -116,6 +123,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
         setState(() => _recordingStarted = true);
       }
       _startTimer();
+      _listenToLoudness();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -179,10 +187,13 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     // still open, or refused): there is no audio and no meeting to create.
     if (!_recordingStarted) {
       _timer?.cancel();
+      _loudnessSub?.cancel();
       if (mounted) {
         setState(() {
           _seconds = 0;
           _isPaused = false;
+          _liveLevels.clear();
+          _pendingNotes.clear();
         });
         if (_permissionRefused) _showMicrophoneDialog();
       }
@@ -190,6 +201,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     }
     final path = await _recorder.stopRecording();
     _timer?.cancel();
+    _loudnessSub?.cancel();
     if (mounted) {
       setState(() => _recordingStarted = false);
     }
@@ -202,6 +214,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
         durationMs: _seconds * 1000,
         language: _language.code,
         audioPath: path,
+        notes: _pendingNotes,
         status: MeetingStatus.processing,
       );
 
@@ -212,12 +225,98 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     }
   }
 
-  void _pinNote() {
-    _noteToastTimer?.cancel();
-    setState(() => _pinnedNoteTime = _formattedTime);
-    _noteToastTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _pinnedNoteTime = null);
+  /// Live waveform: normalized mic loudness feeds a rolling buffer. Values
+  /// are ignored while paused so resuming continues the visual flow.
+  void _listenToLoudness() {
+    _loudnessSub?.cancel();
+    _liveLevels.clear();
+    _loudnessSub = _recorder.loudnessStream().listen((level) {
+      if (!mounted || _isPaused) return;
+      setState(() {
+        _liveLevels.add(level);
+        if (_liveLevels.length > 64) {
+          _liveLevels.removeAt(0);
+        }
+      });
     });
+  }
+
+  /// Note button: a fresh writable box per tap; only notes with content
+  /// are kept, and they ride along with the meeting when recording stops.
+  Future<void> _addNote() async {
+    final controller = TextEditingController();
+    final note = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        void submit() => Navigator.pop(sheetContext, controller.text.trim());
+        return Padding(
+          padding: EdgeInsets.only(
+            left: AppSpacing.paddingMd,
+            right: AppSpacing.paddingMd,
+            top: AppSpacing.paddingLg,
+            bottom:
+                MediaQuery.of(sheetContext).viewInsets.bottom +
+                AppSpacing.paddingLg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add note',
+                style: AppTypography.headlineSm.copyWith(
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              Text(
+                'Saved with the meeting when you stop recording.',
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                minLines: 1,
+                maxLines: 4,
+                inputFormatters: [DeadKeySanitizingFormatter()],
+                decoration: const InputDecoration(
+                  hintText: 'Write a note…',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                style: AppTypography.bodyMd.copyWith(
+                  color: AppColors.onSurface,
+                ),
+                onSubmitted: (_) => submit(),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  TextButton(onPressed: submit, child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (note != null && note.isNotEmpty && mounted) {
+      setState(() => _pendingNotes.add(note));
+    }
   }
 
   Future<void> _pickLanguage() async {
@@ -381,10 +480,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
               _buildTimerRow(),
               const SizedBox(height: AppSpacing.spaceSm),
               _buildWaveformCard(),
-              if (_pinnedNoteTime != null) ...[
-                const SizedBox(height: AppSpacing.spaceMd),
-                _buildNoteToast(),
-              ],
               const SizedBox(height: AppSpacing.spaceMd),
               _buildControlsPanel(),
             ],
@@ -564,6 +659,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
           AudioWaveformWidget(
             isAnimating: _recordingStarted && !_isPaused,
             height: 80,
+            // Real mic loudness while recording; decorative (collapsed)
+            // bars otherwise.
+            levels: _recordingStarted ? _liveLevels : null,
           ),
           const SizedBox(height: AppSpacing.spaceMd),
           Row(
@@ -597,44 +695,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     );
   }
 
-  Widget _buildNoteToast() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.secondaryFixed,
-        borderRadius: AppRounded.borderRadiusLg,
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.bookmark_added,
-            size: 16,
-            color: AppColors.onSecondaryFixed,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Timestamp pinned at $_pinnedNoteTime',
-              style: AppTypography.labelMd.copyWith(
-                color: AppColors.onSecondaryFixed,
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: () => setState(() => _pinnedNoteTime = null),
-            child: Text(
-              'Dismiss',
-              style: AppTypography.labelSm.copyWith(
-                color: AppColors.onSecondaryFixed,
-                decoration: TextDecoration.underline,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildControlsPanel() {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -659,7 +719,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
               color: AppColors.surfaceContainer,
               borderRadius: AppRounded.borderRadiusXl,
               child: InkWell(
-                onTap: _pinNote,
+                onTap: _addNote,
                 borderRadius: AppRounded.borderRadiusXl,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -670,7 +730,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
                       color: AppColors.secondary,
                     ),
                     Text(
-                      'Note',
+                      _pendingNotes.isEmpty
+                          ? 'Note'
+                          : 'Note · ${_pendingNotes.length}',
                       style: AppTypography.labelSm.copyWith(
                         fontSize: 9,
                         color: AppColors.onSurfaceVariant,

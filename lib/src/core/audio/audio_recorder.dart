@@ -67,4 +67,17 @@ class AudioRecorderService {
   }
 
   Stream<RecordState> get recordStateStream => _recorder.onStateChanged();
+
+  /// Normalized live loudness while recording (0.0 = silence, 1.0 =
+  /// clipping), sampled every [interval] and mapped from dBFS (~[-45, 0]).
+  /// Feeds the live waveform — the bars are the sound actually heard.
+  Stream<double> loudnessStream([
+    Duration interval = const Duration(milliseconds: 160),
+  ]) {
+    return _recorder.onAmplitudeChanged(interval).map((amplitude) {
+      final db = amplitude.current;
+      if (db.isNaN || db.isInfinite) return 0.0;
+      return ((db + 45) / 45).clamp(0.0, 1.0);
+    });
+  }
 }

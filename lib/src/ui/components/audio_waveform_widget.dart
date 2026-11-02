@@ -7,16 +7,28 @@ import '../theme/theme.dart';
 
 /// Animated recording waveform, per the mockups: pill bars anchored to the
 /// bottom, 6 px wide with 4 px gaps, discrete colors from the design palette
-/// (`#2563EB`, `#8455EF`, `#004AC6`, `#6B38D4`), heights re-jittered every
-/// 160 ms while recording and collapsed to ~15 % when [isAnimating] is false.
+/// (`#2563EB`, `#8455EF`, `#004AC6`, `#6B38D4`).
+///
+/// Two data sources:
+/// - [levels] — live microphone loudness (0.0-1.0, newest last). When
+///   provided and non-empty, the bars render the sound ACTUALLY being
+///   heard; no jitter runs in that mode (the parent rebuilds on every
+///   sample).
+/// - nothing — the original decorative jitter (random heights re-rolled
+///   every 160 ms while [isAnimating]), used where no live feed exists.
+/// Either way the bars collapse to ~15 % when [isAnimating] is false.
 class AudioWaveformWidget extends StatefulWidget {
   final bool isAnimating;
   final double height;
+
+  /// Live loudness levels (0.0-1.0, newest last) from the microphone.
+  final List<double>? levels;
 
   const AudioWaveformWidget({
     super.key,
     this.isAnimating = true,
     this.height = 80,
+    this.levels,
   });
 
   @override
@@ -40,16 +52,30 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
   final Random _random = Random();
   List<double> _factors = const [];
 
+  bool get _hasLiveLevels {
+    final live = widget.levels;
+    return live != null && live.isNotEmpty;
+  }
+
   @override
   void initState() {
     super.initState();
-    _tick();
-    _startTimer();
+    final live = widget.levels;
+    if (live != null && live.isNotEmpty) {
+      _factors = live;
+    } else {
+      _tick();
+      _startTimer();
+    }
   }
 
   @override
   void didUpdateWidget(AudioWaveformWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.levels != oldWidget.levels && _hasLiveLevels) {
+      // A fresh live buffer arrived — paint it as-is.
+      setState(() => _factors = widget.levels!);
+    }
     if (oldWidget.isAnimating != widget.isAnimating) {
       _tick();
       widget.isAnimating ? _startTimer() : _stopTimer();
@@ -64,7 +90,9 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
 
   void _startTimer() {
     _stopTimer();
-    if (widget.isAnimating) {
+    // Live levels rebuild the widget from the outside — the jitter would
+    // fight them.
+    if (widget.isAnimating && !_hasLiveLevels) {
       _timer = Timer.periodic(_jitter, (_) => _tick());
     }
   }
@@ -75,6 +103,7 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
   }
 
   void _tick() {
+    if (_hasLiveLevels) return; // real levels drive the bars now
     setState(() {
       _factors = List.generate(64, (_) => 0.2 + _random.nextDouble() * 0.8);
     });
@@ -125,7 +154,8 @@ class _WaveformPainter extends CustomPainter {
     final usableWidth = size.width;
     final visibleBars = min(totalBars, (usableWidth / stride).floor());
     final startIndex = totalBars > visibleBars
-        ? (totalBars - visibleBars) ~/ 2
+        ? totalBars -
+              visibleBars // newest bars on the right (live feed)
         : 0;
 
     for (var i = 0; i < visibleBars; i++) {
