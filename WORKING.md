@@ -77,6 +77,14 @@ Full visual pass: every screen now matches its canonical mockup (docs/design/<sc
 - LLM analysis now parsed (MeetingAnalysisParser: fences/prose/shape-drift tolerant); keyPoints persisted on MeetingSession
 - Decisions: no live transcript preview (removed from spec + TODO); diarization is LLM-assisted (no third download card); summary folded into Key Takeaways card
 
+## Update - Whisper download stall fix (2026-11-02)
+Symptom: Gemma (first task) downloaded fine; Whisper stayed TaskStatus.enqueued forever with no error. Root cause: background_downloader#529 — iOS 18.4+/26 can leave a task enqueued/idle (>100 MB files reported); flutter_edge_ai's watchdog only arms after a pause, so an initial stall waits forever.
+Fixes (commit bc3709d):
+- background_downloader forced to 9.6.5 (direct dep; 2026-10-29 release with iOS bug fixes)
+- New core/downloads/stall_guard.dart — runInstallWithStallGuard: no-progress watchdog (90 s default, 150 s LLM) cancels via CancelToken, retries once (fresh enqueue un-sticks the iOS session), then throws a clear TimeoutException
+- Applied to SttService.install + ModelService.downloadModel; DownloadCheckScreen shows per-card error chips + retry hint
+- Recovery without code: restart the app and tap Download again — already-installed models are skipped and the stalled one downloads as the process's first task
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
