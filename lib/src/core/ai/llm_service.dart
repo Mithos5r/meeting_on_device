@@ -4,12 +4,24 @@ import '../model/model_service.dart';
 
 /// Local-LLM post-processing: structured meeting analysis + Q&A.
 class LlmService {
+  /// Gemma 4 E2B on LiteRT has a **2048-token context shared between the
+  /// prompt (prefill) and the generated text**. Feeding a whole meeting
+  /// transcript leaves no room to answer: the model either truncates the
+  /// JSON mid-string (observed: `"summary": the speaker argue...`) or the
+  /// prefill overflows outright ("Prefill input length exceeds available
+  /// state entries"). At ~4 characters per token these budgets keep the
+  /// prefill small enough to leave generation capacity — long meetings are
+  /// analyzed/Q&A'd over their opening (the full transcript is still saved
+  /// and searchable). Bigger contexts arrive with custom models (Fase 6).
+  static const int _kAnalysisTranscriptChars = 4000;
+  static const int _kQaContextChars = 3500;
+
   final ModelService _modelService = ModelService.instance;
 
   /// Analyze a transcript into title / summary / key points / action items /
   /// speaker roles / speaker segments. The model is prompted for strict
-  /// JSON; [MeetingAnalysisParser] tolerates fences, prose around the JSON
-  /// and shape drift.
+  /// JSON; [MeetingAnalysisParser] tolerates fences, prose around the JSON,
+  /// shape drift and truncated output.
   Future<MeetingAnalysis> analyzeMeeting(String transcript) async {
     if (transcript.trim().isEmpty) {
       return MeetingAnalysis.empty();
@@ -20,26 +32,17 @@ class LlmService {
       throw Exception('LLM model not loaded');
     }
 
+    final excerpt = _clampFromStart(transcript, _kAnalysisTranscriptChars);
     final prompt =
         '''
-You are a meeting-minutes assistant. Analyze the transcript below and respond
-with ONLY a valid JSON object — no markdown fences, no extra text — with
-exactly this shape:
+You are a meeting-minutes assistant. Reply with ONLY a valid JSON object — no markdown fences, no extra text — exactly this shape:
 
-{
-  "title": "short meeting title (3-6 words)",
-  "summary": "2-3 sentence executive summary",
-  "keyPoints": ["short takeaway", "..."],
-  "actionItems": ["Assignee: task (if no assignee is mentioned, just the task)", "..."],
-  "speakers": [{"name": "Speaker 1", "role": "one line on their role in the conversation"}],
-  "speakerSegments": [{"speaker": "Speaker 1", "text": "what they said"}]
-}
+{"title": "short meeting title (3-6 words)", "summary": "2-3 sentence executive summary", "keyPoints": ["short takeaway", "..."], "actionItems": ["Assignee: task (if none mentioned, just the task)", "..."], "speakers": [{"name": "Speaker 1", "role": "their role in the conversation"}], "speakerSegments": [{"speaker": "Speaker 1", "text": "what they said"}]}
 
-Write the title, summary, keyPoints, actionItems, speaker names and roles in
-the SAME LANGUAGE as the transcript (only the JSON keys stay in English).
+Write the title, summary, keyPoints, actionItems, speaker names and roles in the SAME LANGUAGE as the transcript (only the JSON keys stay in English).
 
 Transcript:
-$transcript
+$excerpt
 ''';
 
     final response = StringBuffer();
@@ -56,12 +59,15 @@ $transcript
       throw Exception('LLM model not loaded');
     }
 
+    // Last line of defense: the caller composes a compact context, but the
+    // model's 2048-token window must never see more than this.
+    final context = _clampFromStart(meetingContext, _kQaContextChars);
     final prompt =
         '''
 You are answering questions about a meeting. Use only the information from the meeting context below.
 
 Meeting Context:
-$meetingContext
+$context
 
 Question: $question
 
@@ -80,6 +86,16 @@ answer in the same language as the meeting context.
     }
 
     return response.toString();
+  }
+
+  /// Keeps the first [budget] characters (a meeting's opening carries the
+  /// topic and most of the signal) and marks the cut, so the model knows
+  /// the text was shortened on purpose.
+  static String _clampFromStart(String text, int budget) {
+    final trimmed = text.trim();
+    if (trimmed.length <= budget) return trimmed;
+    return '${trimmed.substring(0, budget)}'
+        '\n[... text truncated to fit the on-device model context ...]';
   }
 }
 
@@ -140,6 +156,11 @@ class MeetingAnalysisParser {
 
     final Map<String, dynamic>? json = _decodeJson(trimmed);
     if (json == null) {
+      // The model may have truncated the JSON mid-string (tight context
+      // budget) — rescue the fields that DID complete instead of losing
+      // the whole analysis to a raw excerpt of the broken text.
+      final salvaged = _salvageFields(trimmed);
+      if (salvaged != null) return salvaged;
       return MeetingAnalysis(
         title: '',
         summary: _excerpt(trimmed),
@@ -281,6 +302,59 @@ class MeetingAnalysisParser {
       }
     }
     return results;
+  }
+
+  /// Field rescue from a truncated/malformed JSON object: extracts the
+  /// fields that completed cleanly. Returns null when nothing of value
+  /// survived (caller falls back to the excerpt).
+  static MeetingAnalysis? _salvageFields(String raw) {
+    final title = _salvageString(raw, 'title');
+    final summary = _salvageString(raw, 'summary');
+    if (title == null && summary == null) return null;
+    return MeetingAnalysis(
+      // Empty (not excerpt) on missing fields: the pipeline then falls
+      // back to its own date-title / first-sentences summary, which reads
+      // far better than raw JSON fragments.
+      title: title ?? '',
+      summary: summary ?? '',
+      keyPoints: _salvageList(raw, 'keyPoints'),
+      actionItems: _salvageList(raw, 'actionItems'),
+      speakers: const [],
+      speakerSegments: const [],
+    );
+  }
+
+  /// A complete `"key": "value"` pair (escaped characters honored) — a
+  /// value whose closing quote never arrived does not match.
+  static String? _salvageString(String raw, String key) {
+    final match = RegExp(
+      '"$key"'
+      r'\s*:\s*"((?:[^"\\]|\\.)*)"',
+    ).firstMatch(raw);
+    var value = match?.group(1)?.trim();
+    if (value == null || value.isEmpty) return null;
+    // jsonDecode is not available here (the whole point is that the JSON
+    // is broken) — unescape the common cases by hand.
+    value = value
+        .replaceAll(r'\"', '"')
+        .replaceAll(r'\\', '\\')
+        .replaceAll(r'\n', '\n');
+    return value;
+  }
+
+  /// Every complete string item inside a `"key": [...]` span, even when
+  /// the array itself never closed.
+  static List<String> _salvageList(String raw, String key) {
+    final span = RegExp(
+      '"$key"'
+      r'\s*:\s*\[([\s\S]*?)(\]|$)',
+    ).firstMatch(raw);
+    if (span == null) return const [];
+    return RegExp(r'"((?:[^"\\]|\\.)*)"')
+        .allMatches(span.group(1) ?? '')
+        .map((m) => m.group(1)?.trim() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
   }
 
   /// Short prose excerpt used when the response is not JSON at all.

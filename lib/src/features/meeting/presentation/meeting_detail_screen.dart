@@ -87,10 +87,7 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     String answer;
     try {
       await AiManager.instance.loadModels();
-      answer = await LlmService().answerQuestion(
-        question,
-        meeting.fullTranscript ?? meeting.summary ?? '',
-      );
+      answer = await LlmService().answerQuestion(question, _qaContext(meeting));
     } catch (e) {
       answer =
           'The local LLM is not available right now. '
@@ -110,6 +107,31 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
       ));
     });
     _scrollToBottom();
+  }
+
+  /// Compact Q&A context for the 2048-token Gemma window: the distilled
+  /// fields carry the most signal per token and go first, then as much
+  /// transcript as fits — [LlmService.answerQuestion] clamps the total as
+  /// the last line of defense (the cut lands on the transcript tail).
+  String _qaContext(MeetingSession meeting) {
+    final buffer = StringBuffer();
+    final summary = meeting.summary ?? '';
+    if (summary.isNotEmpty) {
+      buffer.writeln('Summary: $summary');
+    }
+    if (meeting.keyPoints.isNotEmpty) {
+      buffer.writeln('Key points: ${meeting.keyPoints.join('; ')}');
+    }
+    if (meeting.actionItems.isNotEmpty) {
+      buffer.writeln(
+        'Action items: ${meeting.actionItems.map((a) => a.description).join('; ')}',
+      );
+    }
+    final transcript = (meeting.fullTranscript ?? '').trim();
+    if (transcript.isNotEmpty) {
+      buffer.writeln('Transcript (excerpt): $transcript');
+    }
+    return buffer.toString();
   }
 
   void _scrollToBottom() {

@@ -123,6 +123,23 @@ cambian sin flash gris. *(Pendientes de probar por el usuario en la app)*
 ### 2.5 Selector de idioma en la grabación — ✅ (sin cambios)
 - Ya existía y persiste; `auto` → English sigue etiquetado honesto.
 
+### 2.6 Presupuestos de contexto (hotfix tras primera prueba) — ✅
+- **Causa raíz de ambos fallos reportados**: Gemma E2B tiene **2048 tokens
+  compartidos entre prompt y respuesta**. Con el transcript entero en el
+  prompt, el modelo truncaba el JSON a mitad de `summary` (Key Takeaways
+  mostraba JSON crudo) y el Q&A reventaba el prefill
+  ("Prefill input length exceeds available state entries").
+- **Fix**: `llm_service` clampa el transcript de análisis (4000 chars) y el
+  contexto de Q&A (3500) con marcador de corte; el contexto de Q&A ahora se
+  **compone** (summary + key points + action items primero, excerpt del
+  transcript al final — el recorte cae en la cola del transcript);
+  **salvage parser** que rescata por regex los campos completos de un JSON
+  truncado (validado contra el output roto real del usuario).
+- **Limitación conocida**: reuniones largas se analizan sobre su inicio
+  (~5 min de habla); el transcript completo se guarda y es buscable. Ventanas
+  mayores llegarán con modelos custom (Fase 6); map-reduce como mejora
+  futura posible.
+
 **Criterios de aceptación Fase 2**: grabar en español (idioma `es`
 elegido) → título, resumen y roles en español; audio largo robusto con
 base. *(Pendiente de probar por el usuario — su instalación actual sigue

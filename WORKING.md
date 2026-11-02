@@ -267,6 +267,32 @@ EVERY meeting down. MeetingStorage rewritten:
 - MeetingSession gains persisted `notes` (recording notes, Fase 5) with
   tolerant fromJson (absent -> empty, old data keeps loading)
 
+## Update - Fase 2 hotfix: 2048-token context budgets (2026-11-02)
+User's first long-ish Spanish meeting exposed the Gemma E2B context window
+(2048 tokens SHARED between prefill and generation):
+- analysis: the prompt (instructions + full transcript) ate the window, the
+  model cut the JSON mid-string ("summary": the speaker argue... — no
+  quotes, no actionItems/speakers) and the tolerant parser fell back to a
+  raw excerpt, so Key Takeaways showed broken JSON
+- Q&A: "Prefill input length exceeds available state entries (remaining
+  capacity: 742)" — the whole transcript as context overflowed before
+  answering
+Fixes:
+- llm_service: documented char budgets (~4 chars/token) — analysis
+  transcript clamped to 4000 chars, Q&A context to 3500 (cut marked in the
+  prompt); analysis prompt compacted
+- Q&A context is now COMPOSED, not raw: summary + key points + action
+  items first (most signal per token), transcript excerpt last — the clamp
+  lands on the transcript tail (detail screen's _qaContext)
+- salvage parser: when the JSON is truncated/malformed, complete fields
+  are rescued by regex (title/summary/keyPoints/actionItems; validated
+  against the user's real broken output) instead of losing everything to
+  an excerpt; missing fields degrade to the pipeline's own fallbacks
+Known limitation (documented in plan_de_accion): long meetings are
+analyzed over their opening (~5 min of speech); the full transcript is
+still saved and searchable. Bigger windows arrive with custom models
+(Fase 6); map-reduce analysis is a possible future improvement.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
