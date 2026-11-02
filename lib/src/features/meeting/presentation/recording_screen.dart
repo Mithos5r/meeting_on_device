@@ -30,6 +30,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   Timer? _noteToastTimer;
   int _seconds = 0;
   bool _isPaused = false;
+
+  /// True only once the recorder is actually running — the UI must not
+  /// pretend to record while the mic permission is still unresolved.
+  bool _recordingStarted = false;
   final AudioRecorderService _recorder = AudioRecorderService();
   String? _recordingFileName;
 
@@ -50,7 +54,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startRecording();
     });
-    _startTimer();
+    // No _startTimer() here: the timer must only tick once the recorder is
+    // truly running — not while a mic permission prompt is unresolved.
   }
 
   @override
@@ -106,6 +111,12 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     _recordingFileName = 'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
     try {
       await _recorder.startRecording(_recordingFileName!);
+      // Recording is real from here on — only now may the timer and the
+      // REC UI reflect it.
+      if (mounted) {
+        setState(() => _recordingStarted = true);
+      }
+      _startTimer();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -165,8 +176,24 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   }
 
   Future<void> _stopRecording() async {
+    // Stop pressed before the recorder ever started (permission prompt
+    // still open, or refused): there is no audio and no meeting to create.
+    if (!_recordingStarted) {
+      _timer?.cancel();
+      if (mounted) {
+        setState(() {
+          _seconds = 0;
+          _isPaused = false;
+        });
+        if (_permissionRefused) _showMicrophoneDialog();
+      }
+      return;
+    }
     final path = await _recorder.stopRecording();
     _timer?.cancel();
+    if (mounted) {
+      setState(() => _recordingStarted = false);
+    }
 
     if (path != null) {
       final meeting = MeetingSession(
@@ -478,7 +505,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   }
 
   Widget _buildTimerRow() {
-    final paused = _isPaused;
+    // Honest pill: READY until the recorder is truly running, then
+    // RECORDING/PAUSED as before.
+    final recording = _recordingStarted;
+    final paused = recording && _isPaused;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -502,7 +532,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: paused
+            color: paused || !recording
                 ? AppColors.surfaceContainerHigh
                 : AppColors.errorContainer,
             borderRadius: AppRounded.borderRadiusFull,
@@ -519,14 +549,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             children: [
               PulsingDot(
                 size: 8,
-                color: paused ? AppColors.outline : AppColors.error,
-                animate: !paused,
+                color: paused || !recording
+                    ? AppColors.outline
+                    : AppColors.error,
+                animate: recording && !paused,
               ),
               const SizedBox(width: 6),
               Text(
-                paused ? 'PAUSED' : 'RECORDING',
+                !recording ? 'READY' : (paused ? 'PAUSED' : 'RECORDING'),
                 style: AppTypography.labelSm.copyWith(
-                  color: paused
+                  color: paused || !recording
                       ? AppColors.onSurfaceVariant
                       : AppColors.onErrorContainer,
                   fontWeight: FontWeight.w700,
@@ -597,7 +629,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             ],
           ),
           const SizedBox(height: AppSpacing.spaceMd),
-          AudioWaveformWidget(isAnimating: !_isPaused, height: 80),
+          AudioWaveformWidget(
+            isAnimating: _recordingStarted && !_isPaused,
+            height: 80,
+          ),
           const SizedBox(height: AppSpacing.spaceMd),
           Row(
             children: [
@@ -726,6 +761,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
                 borderRadius: AppRounded.borderRadiusXl,
                 child: InkWell(
                   onTap: () async {
+                    if (!_recordingStarted) return; // nothing to pause yet
                     if (_isPaused) {
                       await _recorder.resumeRecording();
                     } else {

@@ -31,6 +31,8 @@
 - [ ] Test STT + LLM pipeline on device/simulator
 
 ## Pending
+- [ ] Report background_downloader #529 evidence + deterministic-taskId duplicate finding upstream
+- [ ] Report Dart SDK issue: user-set Accept-Encoding (and Range) silently dropped on redirects — the pre-populated `accept-encoding: gzip` default wins (`_openUrlFromRequest` copies headers only when absent)
 - [ ] Evaluate Whisper base int8 (~142 MB) vs Tiny for multilingual accuracy
 - [ ] Add app icons and splash screen
 

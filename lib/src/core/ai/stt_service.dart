@@ -31,12 +31,13 @@ class SttService {
 
   /// Download and activate the Whisper model + tokenizer.
   ///
-  /// Idempotent AND self-healing: when the model is already installed the
-  /// files are health-checked — the package only verifies existence on
-  /// install, so a corrupt file (a gzip body saved by an earlier buggy
-  /// download) registers fine and explodes at load time. A bad file is
-  /// re-downloaded **in place**, on the same path the manager's records
-  /// point at — no reinstall, no record surgery.
+  /// Idempotent AND self-healing in both directions:
+  /// - already installed → the files are health-checked (the package only
+  ///   verifies existence, so a corrupt file registers fine and explodes at
+  ///   load time); a bad file is re-downloaded **in place**, on the path the
+  ///   manager's records point at — no reinstall, no record surgery;
+  /// - fresh install → every file is health-checked BEFORE registration
+  ///   (bounded retries), so a garbage body can never be registered.
   Future<void> install({
     void Function(int progress)? onModelProgress,
     void Function(int progress)? onTokenizerProgress,
@@ -58,19 +59,19 @@ class SttService {
 
     await runInstallWithStallGuard(
       run: (touch, token) async {
-        // No Range resume from a file we just declared bad — its .part may
-        // carry the same corruption. Fresh download of that file only.
-        Future<void> refresh(
+        // Every file lands healthy before it is used or registered: a
+        // completed download that fails its check (a compressed body, a
+        // garbage 200 page) is discarded and retried.
+        Future<void> fetch(
           File file,
           Uri url,
+          Future<bool> Function(File file) healthy,
           void Function(int progress)? onProgress,
-        ) async {
-          final partial = File('${file.path}.part');
-          if (await partial.exists()) await partial.delete();
-          if (await file.exists()) await file.delete();
-          await downloadFileWithProgress(
+        ) {
+          return downloadHealthyFile(
             url: url,
             destination: file,
+            healthCheck: healthy,
             touch: touch,
             cancelToken: token,
             onProgress: onProgress,
@@ -78,16 +79,18 @@ class SttService {
         }
 
         if (needModel) {
-          await refresh(
+          await fetch(
             modelFile,
             Uri.parse(kWhisperModel.modelUrl),
+            isHealthyModelFile,
             onModelProgress,
           );
         }
         if (needTokenizer) {
-          await refresh(
+          await fetch(
             tokenizerFile,
             Uri.parse(kWhisperModel.tokenizerUrl),
+            isHealthyTokenizerFile,
             onTokenizerProgress,
           );
         }

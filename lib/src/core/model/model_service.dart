@@ -34,10 +34,13 @@ class ModelService {
 
   /// Download and activate the LLM.
   ///
-  /// Idempotent AND self-healing: when already installed, the file is
-  /// health-checked (the package only verifies existence — a gzip body or a
-  /// truncated file registers fine and explodes at load). A bad file is
-  /// re-downloaded in place, on the path the manager's records point at.
+  /// Idempotent AND self-healing in both directions:
+  /// - already installed → the file is health-checked (the package only
+  ///   verifies existence — a gzip body or a truncated file registers fine
+  ///   and explodes at load); a bad file is re-downloaded in place, on the
+  ///   path the manager's records point at;
+  /// - fresh install → the file is health-checked BEFORE registration
+  ///   (bounded retries), so a garbage body can never be registered.
   Future<void> downloadModel({
     required void Function(int progress) onProgress,
     String? huggingFaceToken,
@@ -53,14 +56,12 @@ class ModelService {
 
     await runInstallWithStallGuard(
       run: (touch, token) async {
-        // Fresh download only — no resume from a file declared bad: its
-        // .part may carry the same corruption.
-        final partial = File('${modelFile.path}.part');
-        if (await partial.exists()) await partial.delete();
-        if (await modelFile.exists()) await modelFile.delete();
-        await downloadFileWithProgress(
+        // The LLM lands healthy before it is used or registered; a body
+        // that fails the check is discarded and retried.
+        await downloadHealthyFile(
           url: Uri.parse(config.url),
           destination: modelFile,
+          healthCheck: isHealthyModelFile,
           touch: touch,
           cancelToken: token,
           onProgress: onProgress,

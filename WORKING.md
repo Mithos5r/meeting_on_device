@@ -142,6 +142,39 @@ Fixes:
   (same path the manager's records point at — no reinstall, no record
   surgery; the healthy 151 MB model is not re-downloaded)
 
+## Update - identity was NOT enough: Dart drops it on redirects (2026-11-02)
+After a full app wipe + reinstall the tokenizer arrived gzip-compressed
+AGAIN with the identity fix live (kernel_blob.bin verified to contain the
+new-code literals; on-disk file fresh from that session, 662,073 B gzip).
+Root cause, confirmed in the Dart SDK source (dart-sdk/lib/_http/
+http_impl.dart):
+- _HttpClientConnection.send pre-populates EVERY request with
+  "accept-encoding: gzip" (line 2311)
+- _openUrlFromRequest copies the previous request's headers onto the
+  redirected request ONLY when the new request does not already carry the
+  header (request.headers[header] == null, line 3108)
+- so a user-set "Accept-Encoding: identity" travels on hop 1 (HF answers
+  307) but hop 2 goes out with the default gzip — and HF gzips small files.
+  curl with identity gets raw bytes because curl re-sends headers on every
+  redirect. Same mechanism can drop Range on redirects (LLM resume silently
+  degraded to full re-downloads).
+Fixes:
+- http_model_downloader now follows redirects MANUALLY (max 10, loop
+  detection, drain of 3xx bodies): identity + Range re-applied on EVERY hop
+- safety net: a completed body that still starts with gzip magic is
+  decompressed into the destination (gzip.decoder) instead of persisted;
+  a gzip .part is never Range-resumed (deleted, restart from zero)
+- downloadHealthyFile: download -> health-check -> bounded retries (3)
+  BEFORE the file is used or registered — closes the systemic hole where a
+  fresh install registered whatever arrived (the package only checks
+  existence); both SttService.install and ModelService.downloadModel use it
+- RecordingScreen UI honesty: the timer/REC pill/waveform only tick once
+  the recorder truly runs (before, they started on screen entry — "recording"
+  while the mic permission dialog was still open); Stop before a real start
+  resets instead of creating an empty meeting; Pause is inert until then
+- pill shows READY when not recording (small deviation from the mockup,
+  which only depicts the recording state)
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
