@@ -333,6 +333,22 @@ still saved and searchable. Bigger windows arrive with custom models
   the Fase 4 Notes card). The old 'Timestamp pinned' toast is gone —
   notes carry no timestamps by design.
 
+## Update - Fase 5 hotfix: waveform bars were frozen (2026-11-02)
+User report: notes worked, the waveform never moved. Root cause (ours,
+not the plugin — record_ios does enable metering, updateMeters and
+averagePower): the screen mutated _liveLevels IN PLACE (same list
+identity forever), and both the widget's didUpdateWidget and the
+painter's shouldRepaint compare by identity — the fresh data was never
+seen, and once the first sample arrived _tick() started returning early,
+freezing the bars on the last decorative jitter.
+Fix:
+- the screen sends a FRESH list per rebuild (List.of(_liveLevels), ≤64
+  doubles every 160 ms — free)
+- the widget paints the caller's list DIRECTLY in live mode (no internal
+  copy, no identity comparisons to get wrong); didUpdateWidget only stops
+  the jitter when live data is present
+- the fresh-list contract is documented on the widget itself
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

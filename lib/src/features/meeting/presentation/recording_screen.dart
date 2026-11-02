@@ -660,8 +660,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             isAnimating: _recordingStarted && !_isPaused,
             height: 80,
             // Real mic loudness while recording; decorative (collapsed)
-            // bars otherwise.
-            levels: _recordingStarted ? _liveLevels : null,
+            // bars otherwise. A FRESH list on every rebuild — the widget
+            // repaints on identity change, so an in-place mutation would
+            // never be seen (that is exactly what froze the bars).
+            levels: _recordingStarted ? List<double>.of(_liveLevels) : null,
           ),
           const SizedBox(height: AppSpacing.spaceMd),
           Row(

@@ -12,8 +12,10 @@ import '../theme/theme.dart';
 /// Two data sources:
 /// - [levels] — live microphone loudness (0.0-1.0, newest last). When
 ///   provided and non-empty, the bars render the sound ACTUALLY being
-///   heard; no jitter runs in that mode (the parent rebuilds on every
-///   sample).
+///   heard; the decorative jitter stops. The caller must send a FRESH
+///   list per sample — painting keys off list identity, so an in-place
+///   mutation of a long-lived list would never repaint (that bug froze
+///   the bars once).
 /// - nothing — the original decorative jitter (random heights re-rolled
 ///   every 160 ms while [isAnimating]), used where no live feed exists.
 /// Either way the bars collapse to ~15 % when [isAnimating] is false.
@@ -60,10 +62,7 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
   @override
   void initState() {
     super.initState();
-    final live = widget.levels;
-    if (live != null && live.isNotEmpty) {
-      _factors = live;
-    } else {
+    if (!_hasLiveLevels) {
       _tick();
       _startTimer();
     }
@@ -72,11 +71,11 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
   @override
   void didUpdateWidget(AudioWaveformWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.levels != oldWidget.levels && _hasLiveLevels) {
-      // A fresh live buffer arrived — paint it as-is.
-      setState(() => _factors = widget.levels!);
-    }
-    if (oldWidget.isAnimating != widget.isAnimating) {
+    if (_hasLiveLevels) {
+      // Live data arrives through rebuilds (a fresh list per sample) —
+      // the decorative jitter must not fight it.
+      _stopTimer();
+    } else if (oldWidget.isAnimating != widget.isAnimating) {
       _tick();
       widget.isAnimating ? _startTimer() : _stopTimer();
     }
@@ -111,10 +110,15 @@ class _AudioWaveformWidgetState extends State<AudioWaveformWidget> {
 
   @override
   Widget build(BuildContext context) {
+    // Live mode paints the caller's list DIRECTLY — no internal copy, no
+    // identity comparisons to get wrong. The jittered _factors only show
+    // when there is no live feed.
+    final live = widget.levels;
+    final factors = (live != null && live.isNotEmpty) ? live : _factors;
     return CustomPaint(
       size: Size(double.infinity, widget.height),
       painter: _WaveformPainter(
-        factors: _factors,
+        factors: factors,
         height: widget.height,
         barWidth: _barWidth,
         barGap: _barGap,

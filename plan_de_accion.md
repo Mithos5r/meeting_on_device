@@ -228,6 +228,11 @@ se verán al llegar la Fase 5.)*
   estilo visual (pill bars, paleta del diseño).
 - Suscripción al arrancar el recorder de verdad; valores ignorados en
   pausa; buffer de 64; cancelación y limpieza en stop/reset/dispose.
+- **Hotfix (2026-11-02)**: las barras se quedaban congeladas — la pantalla
+  mutaba la lista in place y tanto `didUpdateWidget` como `shouldRepaint`
+  comparan por identidad (los datos jamás se veían). Fix: la pantalla pasa
+  una **lista nueva por rebuild** y el widget pinta la lista del caller
+  directamente en modo live (contrato de lista fresca documentado).
 
 ### 5.2 Notas durante la grabación — ✅
 - Botón "Note" → **bottom sheet** con recuadro escribible por pulsación
