@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
@@ -68,16 +69,33 @@ class AudioRecorderService {
 
   Stream<RecordState> get recordStateStream => _recorder.onStateChanged();
 
-  /// Normalized live loudness while recording (0.0 = silence, 1.0 =
-  /// clipping), sampled every [interval] and mapped from dBFS (~[-45, 0]).
-  /// Feeds the live waveform — the bars are the sound actually heard.
+  /// Per-sample decay of the rolling peak (~160 ms apart): ~11 s half-life.
+  static const double _kPeakDecay = 0.99;
+
+  /// Peak floor, -40 dB in linear amplitude: the loudest gain the
+  /// normalization will ever apply. Room noise below this never gets
+  /// amplified into a full-looking waveform.
+  static const double _kPeakFloor = 0.01;
+
+  /// Normalized live loudness while recording (0.0 = silence, 1.0 = at the
+  /// recent peak), sampled every [interval]. Feeds the live waveform —
+  /// the bars are the sound actually heard.
+  ///
+  /// ADAPTIVE: dBFS becomes linear amplitude and is divided by a
+  /// slowly-decaying recent PEAK, so the bars keep good contrast at any
+  /// input level — a quiet mic (normal speech far below -30 dBFS) still
+  /// fills the display instead of hugging the floor, while anything well
+  /// under the recent peak (pauses, room noise) stays visibly low.
   Stream<double> loudnessStream([
     Duration interval = const Duration(milliseconds: 160),
   ]) {
+    var peak = _kPeakFloor;
     return _recorder.onAmplitudeChanged(interval).map((amplitude) {
       final db = amplitude.current;
       if (db.isNaN || db.isInfinite) return 0.0;
-      return ((db + 45) / 45).clamp(0.0, 1.0);
+      final amp = math.pow(10.0, db / 20.0).toDouble();
+      peak = math.max(math.max(peak * _kPeakDecay, amp), _kPeakFloor);
+      return (amp / peak).clamp(0.0, 1.0);
     });
   }
 }

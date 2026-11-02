@@ -233,6 +233,12 @@ se verán al llegar la Fase 5.)*
   comparan por identidad (los datos jamás se veían). Fix: la pantalla pasa
   una **lista nueva por rebuild** y el widget pinta la lista del caller
   directamente en modo live (contrato de lista fresca documentado).
+- **Hotfix 2 (2026-11-02)**: sensibilidad — el mapeo fijo `[-45, 0]` dBFS
+  asumía un nivel de entrada que el mic no alcanza hablando normal. Ahora
+  `loudnessStream()` usa **ganancia adaptativa**: amplitud lineal
+  normalizada contra un **pico reciente con decaimiento** (0.99/muestra ≈
+  semivida 11 s) — buen contraste a cualquier nivel de entrada; suelo de
+  pico a -40 dB para no amplificar el ruido de sala.
 
 ### 5.2 Notas durante la grabación — ✅
 - Botón "Note" → **bottom sheet** con recuadro escribible por pulsación

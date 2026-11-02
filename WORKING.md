@@ -349,6 +349,17 @@ Fix:
   the jitter when live data is present
 - the fresh-list contract is documented on the widget itself
 
+## Update - Fase 5 hotfix 2: waveform sensitivity (adaptive gain) (2026-11-02)
+After the identity fix the bars moved, but normal speech barely lifted
+them — the fixed dBFS mapping ([-45, 0]) assumed an input level the mic
+never reaches (normal speech on the simulator/Mac mic sits far below
+-30 dBFS). Replaced with ADAPTIVE normalization in loudnessStream(): dBFS
+-> linear amplitude, divided by a slowly-decaying rolling peak (0.99 per
+160 ms sample, ~11 s half-life) — bars keep contrast at ANY input level.
+A peak floor of -40 dB (linear 0.01) caps the gain so room noise is never
+amplified into a full-looking waveform: speaking normally rides at/near
+1.0, pauses and background noise stay visibly low.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
