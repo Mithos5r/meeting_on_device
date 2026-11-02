@@ -21,7 +21,10 @@ class MeetingStorage {
       }
       final contents = await file.readAsString();
       final List<dynamic> jsonList = json.decode(contents);
-      return jsonList.map((json) => MeetingSession.fromJson(json)).toList();
+      // Newest first: saves append to the end of the array, so the file
+      // order is oldest-first without this sort.
+      return jsonList.map((json) => MeetingSession.fromJson(json)).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (e) {
       return [];
     }

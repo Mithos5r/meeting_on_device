@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,10 +22,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
+  /// Debounce for the search field: filtering on every keystroke rebuilds
+  /// the whole list (and searches full transcripts) far too eagerly.
+  Timer? _searchDebounce;
+
   static const _filters = ['All', 'Action items', 'English', 'Spanish'];
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -285,8 +292,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           style: AppTypography.bodyMd.copyWith(
                             color: AppColors.onSurface,
                           ),
-                          onChanged: (value) =>
-                              setState(() => _searchQuery = value),
+                          onChanged: (value) {
+                            _searchDebounce?.cancel();
+                            _searchDebounce = Timer(
+                              const Duration(milliseconds: 300),
+                              () {
+                                if (mounted) {
+                                  setState(() => _searchQuery = value);
+                                }
+                              },
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: AppSpacing.spaceSm),

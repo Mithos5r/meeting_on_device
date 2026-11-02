@@ -401,8 +401,10 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _tabController.index = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+        // Instant color switch: a 150 ms cross-fade used to leave BOTH
+        // segments unselected right after a tap (the "gray flash" before
+        // the tab actually changes).
+        child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: selected

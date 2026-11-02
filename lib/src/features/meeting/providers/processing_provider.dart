@@ -21,12 +21,19 @@ class ProcessingState {
   final bool cancelled;
   final bool finished;
 
+  /// True only while a pipeline run is actually in flight. A FINISHED run
+  /// must not block the next one (it used to: `currentStep` stayed at 5
+  /// after `_discard`, so a second recording never processed and the
+  /// screen kept showing the stale finished state).
+  final bool running;
+
   const ProcessingState({
     this.currentStep = 0,
     this.sttProgress = 0,
     this.stepDurationsMs = const [],
     this.cancelled = false,
     this.finished = false,
+    this.running = false,
   });
 
   ProcessingState copyWith({
@@ -35,6 +42,7 @@ class ProcessingState {
     List<int>? stepDurationsMs,
     bool? cancelled,
     bool? finished,
+    bool? running,
   }) {
     return ProcessingState(
       currentStep: currentStep ?? this.currentStep,
@@ -42,6 +50,7 @@ class ProcessingState {
       stepDurationsMs: stepDurationsMs ?? this.stepDurationsMs,
       cancelled: cancelled ?? this.cancelled,
       finished: finished ?? this.finished,
+      running: running ?? this.running,
     );
   }
 }
@@ -60,7 +69,10 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
   }
 
   Future<void> run(MeetingSession meeting) async {
-    if (state.currentStep > 0) return; // already running
+    if (state.running) return; // a run is already in flight
+    // Fresh, clean state for every run — the previous run's steps,
+    // progress and cancellation flags must not leak into this one.
+    state = const ProcessingState(running: true);
 
     _setStep(1);
     // Step 1 (segmentation) is instant — it runs inside the STT call.
@@ -169,7 +181,7 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
   /// Clears the current meeting and marks the run finished.
   void _discard() {
     ref.read(currentMeetingProvider.notifier).value = null;
-    state = state.copyWith(finished: true);
+    state = state.copyWith(finished: true, running: false);
   }
 
   String _fallbackSummary(String transcript) {

@@ -189,6 +189,28 @@ FractionallySizedBox uses (download check, processing) sit inside a Stack
 (bounded) and are fine; scanned the detail for remaining
 widthFactor/infinity/IntrinsicWidth patterns — clean.
 
+## Update - Plan de acción + Fase 1 bugs (2026-11-02)
+Created plan_de_accion.md (root) from the user's post-first-run feedback —
+7 phases: bugs, language E2E, per-meeting persistence, detail UX, live
+recording (real waveform + notes), Models overhaul (whisper base default,
+custom HF URLs with swap flow), Settings wipe-all. User decisions recorded
+in the doc (JSON per meeting, whisper base 290 MB default, LLM output in
+transcript's language, total reset, notes in Summary tab, no HF token).
+Fase 1 implemented:
+- Second recording never processed: run() guarded on `currentStep > 0`,
+  which stays 5 after the first run's _discard → second run returned
+  immediately with the stale state. Fixed: real `running` flag in
+  ProcessingState + full state reset at the start of every run.
+- Meeting order: storage saves append to the array end → loads came back
+  oldest-first; loadMeetings() now sorts by createdAt desc.
+- Home search had no debounce (onChanged → setState per keystroke, full
+  transcript scan); 300 ms Timer debounce now.
+- Detail tab chips "went gray then changed": the 150 ms AnimatedContainer
+  cross-fade left BOTH segments unselected mid-transition; instant
+  Container switch now.
+- Tilde duplication ("´ó") in Ask AI: hypothesis = simulator + Mac
+  hardware keyboard dead keys; awaiting user verification (no code change).
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
