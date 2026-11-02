@@ -12,6 +12,7 @@
 |---|---|
 | 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo verificado |
 | 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
+| 3 — Persistencia por reunión | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -129,22 +130,33 @@ con tiny hasta el swap de la Fase 6; el prompt/idioma sí aplica ya.)*
 
 ---
 
-## FASE 3 — Persistencia por reunión
+## FASE 3 — Persistencia por reunión — ✅ Completada (2026-11-02)
 
-### 3.1 `MeetingStorage` → un JSON por reunión
-- `Documents/meetings/<id>.json`; `loadMeetings()` lee el directorio y ordena
-  por `createdAt` desc; save/delete tocan un solo archivo.
-- **Migración**: si existe el `meetings.json` legacy → importarlo a archivos
-  por reunión y renombrarlo a `meetings.json.bak` (una sola vez, idempotente).
-- `shared_preferences` queda solo para preferencias (idioma, onboarding,
-  config de modelos custom).
+### 3.1 `MeetingStorage` → un JSON por reunión — ✅
+- `Documents/meetings/<id>.json` por reunión; save/delete tocan un solo
+  archivo; un archivo corrupto cuesta UNA reunión, no el historial.
+- **Escrituras atómicas**: `<id>.json.tmp` + rename sobre el destino (el
+  rename reemplaza atómicamente) — un crash a mitad de escritura jamás deja
+  un JSON truncado donde había uno bueno.
+- `loadMeetings()` ordena por `createdAt` desc (más nueva primero).
+- **Migración one-time** en el primer load: el `meetings.json` legacy se
+  importa a archivos por reunión (los existentes ganan) y se renombra a
+  `meetings.json.bak` — nunca se vuelve a leer, queda como red de seguridad
+  en disco. Si el legacy es ilegible, se deja y se reintenta en el próximo
+  load.
+- Código muerto eliminado: `saveMeetings(List)` y `getAudioDirectory()` no
+  tenían llamadores.
+- `shared_preferences` queda solo para preferencias (idioma, onboarding).
 
-### 3.2 Modelo `MeetingSession`
-- Añadir `notes: List<String>` (notas de grabación, Fase 5) — con `fromJson`/
-  `toJson` y defaults compatibles con datos existentes.
+### 3.2 Modelo `MeetingSession` — ✅
+- Añadido `notes: List<String>` (notas de grabación, Fase 5) con
+  `fromJson`/`toJson`/`copyWith` tolerantes (ausente → vacío; los datos
+  existentes siguen cargando).
 
 **Criterios de aceptación Fase 3**: tras migrar, la lista carga ordenada;
 borrar una reunión no reescribe las demás; los datos legacy aparecen.
+*(Pendiente de probar por el usuario: al abrir la app tras el update, las
+reuniones existentes deben seguir ahí — migradas a `Documents/meetings/`.)*
 
 ---
 

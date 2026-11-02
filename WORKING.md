@@ -249,6 +249,24 @@ no output-language instruction. Fixes:
 - Screens updated from "Whisper Tiny / 151 MB" to "Whisper Base / 290 MB"
   (models, download check, home engine tag).
 
+## Update - Fase 3: one JSON file per meeting (2026-11-02)
+The single meetings.json array meant: every save re-read + re-wrote the
+whole history (transcripts included), and one corrupted write could take
+EVERY meeting down. MeetingStorage rewritten:
+- Documents/meetings/<id>.json per meeting; save/delete touch exactly one
+  file; a corrupt file costs one meeting, not the history
+- writes are atomic: <id>.json.tmp then rename over the target (rename
+  replaces atomically) — no truncated JSON can replace a good one
+- loadMeetings() sorts by createdAt desc (newest first by construction)
+- one-time migration on first load: the legacy meetings.json is imported
+  into per-meeting files (existing files win) and renamed to
+  meetings.json.bak — never read again, kept as an on-disk safety net;
+  an unreadable legacy file is left in place and retried next load
+- dead code removed: saveMeetings(list) and getAudioDirectory() had no
+  callers
+- MeetingSession gains persisted `notes` (recording notes, Fase 5) with
+  tolerant fromJson (absent -> empty, old data keeps loading)
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

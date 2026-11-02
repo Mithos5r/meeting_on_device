@@ -15,6 +15,9 @@ class MeetingSession {
   /// Speaker → role-in-conversation, produced by the LLM analysis (empty
   /// for pre-roles meetings; shown in the Speaker Breakdown).
   final List<SpeakerRole> speakerRoles;
+
+  /// Free-form notes written during the recording (Fase 5); no timestamps.
+  final List<String> notes;
   final MeetingStatus status;
 
   MeetingSession({
@@ -31,6 +34,7 @@ class MeetingSession {
     this.actionItems = const [],
     this.speakerSegments = const [],
     this.speakerRoles = const [],
+    this.notes = const [],
     this.status = MeetingStatus.recording,
   });
 
@@ -49,6 +53,7 @@ class MeetingSession {
       'actionItems': actionItems.map((e) => e.toJson()).toList(),
       'speakerSegments': speakerSegments.map((e) => e.toJson()).toList(),
       'speakerRoles': speakerRoles.map((e) => e.toJson()).toList(),
+      'notes': notes,
       'status': status.name,
     };
   }
@@ -84,6 +89,9 @@ class MeetingSession {
               ?.map((e) => SpeakerRole.fromJson(e))
               .toList() ??
           const [],
+      notes:
+          (json['notes'] as List?)?.map((e) => e as String).toList() ??
+          const [],
       status: MeetingStatus.values.firstWhere(
         (e) => e.name == json['status'],
         orElse: () => MeetingStatus.recording,
@@ -102,6 +110,7 @@ class MeetingSession {
     List<ActionItem>? actionItems,
     List<SpeakerSegment>? speakerSegments,
     List<SpeakerRole>? speakerRoles,
+    List<String>? notes,
     MeetingStatus? status,
   }) {
     return MeetingSession(
@@ -118,6 +127,7 @@ class MeetingSession {
       actionItems: actionItems ?? this.actionItems,
       speakerSegments: speakerSegments ?? this.speakerSegments,
       speakerRoles: speakerRoles ?? this.speakerRoles,
+      notes: notes ?? this.notes,
       status: status ?? this.status,
     );
   }
