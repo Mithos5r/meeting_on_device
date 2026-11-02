@@ -110,6 +110,16 @@ the reliable path.
 - Both models now download with real byte-level progress regardless of
   first/second task position
 
+## Update - iOS mic crash was a malformed Info.plist (2026-11-02)
+Crash on entering the recording screen: __TCC_CRASHING_DUE_TO_PRIVACY_VIOLATION__
+(diagnosed from ~/Library/Logs/DiagnosticReports/Runner-*.ips). The
+NSMicrophoneUsageDescription entry sat AFTER </plist> in ios/Runner/Info.plist
+(outside the XML document) since the initial commit — grep found the text but
+plutil/Xcode ignored it, so the built app never had the key. Latent until the
+recording screen was first reached (models had blocked onboarding until now).
+Fixed by moving the key inside the root dict; verified with PlistBuddy on the
+built app.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
