@@ -81,9 +81,15 @@ Full visual pass: every screen now matches its canonical mockup (docs/design/<sc
 Symptom: Gemma (first task) downloaded fine; Whisper stayed TaskStatus.enqueued forever with no error. Root cause: background_downloader#529 — iOS 18.4+/26 can leave a task enqueued/idle (>100 MB files reported); flutter_edge_ai's watchdog only arms after a pause, so an initial stall waits forever.
 Fixes (commit bc3709d):
 - background_downloader forced to 9.6.5 (direct dep; 2026-10-29 release with iOS bug fixes)
-- New core/downloads/stall_guard.dart — runInstallWithStallGuard: no-progress watchdog (90 s default, 150 s LLM) cancels via CancelToken, retries once (fresh enqueue un-sticks the iOS session), then throws a clear TimeoutException
+- New core/downloads/stall_guard.dart — runInstallWithStallGuard: no-progress watchdog (90 s default, 150 s LLM) cancels via CancelToken, retries once, then throws a clear TimeoutException
 - Applied to SttService.install + ModelService.downloadModel; DownloadCheckScreen shows per-card error chips + retry hint
-- Recovery without code: restart the app and tap Download again — already-installed models are skipped and the stalled one downloads as the process's first task
+
+## Update - Whisper bypasses background_downloader (2026-11-02, commits c9f3f38 + 7c4289c)
+9.6.5 did NOT fix the stall, and the guard's cancel + re-enqueue did not un-stick the iOS URLSession (retry stalled identically; error UI confirmed working). Root fix:
+- flutter_edge_ai stack bumped: 2.5.5 / litertlm 1.19.1 / speech 0.5.13
+- New core/downloads/http_model_downloader.dart: own dart:io HttpClient streaming download (redirects, byte progress, stall-guard cooperation, partial cleanup)
+- SttService.install(): early-return if installed; else own-download to Documents/models/ + installStt().modelFromFile().tokenizerFromFile() — registered for isModelInstalled, active model restores across restarts; network reinstall after fromFile is avoided (package throws ModelStorageException for that)
+- Gemma keeps the package downloader (first task always worked; guard as backstop)
 
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
