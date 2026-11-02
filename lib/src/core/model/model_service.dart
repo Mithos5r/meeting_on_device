@@ -159,6 +159,20 @@ class ModelService {
     return _chat!;
   }
 
+  /// A FRESH chat session: closes any previous one and creates a new.
+  ///
+  /// The 2048-token window cannot hold accumulated conversation history on
+  /// top of a full prompt — a long Q&A thread eventually overflowed the
+  /// prefill ("exceeds available state entries", then a cascading
+  /// "Task failed with state 7"). Every request therefore starts a clean,
+  /// self-contained session (all context rides in the prompt itself).
+  Future<InferenceChat> freshChat({
+    String systemInstruction = 'You are a helpful meeting assistant.',
+  }) async {
+    await resetChat();
+    return createChat(systemInstruction: systemInstruction);
+  }
+
   Stream<String> sendMessageStream(InferenceChat chat, String text) async* {
     await chat.addQueryChunk(Message.text(text: text, isUser: true));
     await for (final response in chat.generateChatResponseAsync()) {

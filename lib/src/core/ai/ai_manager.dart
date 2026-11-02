@@ -30,14 +30,12 @@ class AiManager {
 
   Future<bool> areAllModelsReady() => checkModels();
 
-  /// Load the LLM into memory and create its chat session. No-op when
-  /// already loaded; throws when the model was never downloaded.
+  /// Load the LLM into memory. No-op when already loaded; throws when the
+  /// model was never downloaded. Chat sessions are created per request
+  /// (see [ModelService.freshChat]) — nothing long-lived to set up here.
   Future<void> loadModels() async {
     if (!_modelService.hasModel) {
       await _modelService.loadModel();
-      await _modelService.createChat(
-        systemInstruction: 'You are a helpful meeting assistant.',
-      );
     }
   }
 

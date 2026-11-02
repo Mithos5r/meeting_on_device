@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -166,6 +167,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   }
 
   void _startTimer() {
+    // A second start must never double-speed the clock (two periodic
+    // timers ticking the same counter).
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isPaused) {
         setState(() {
@@ -180,6 +184,19 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     final minutes = (_seconds % 3600) ~/ 60;
     final secs = _seconds % 3600;
     return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  /// Real duration from the recorded WAV: 16 kHz mono 16-bit → 32,000
+  /// bytes/second after the 44-byte header. Falls back to the UI timer's
+  /// count only if the file cannot be read.
+  Future<int> _audioDurationMs(String path) async {
+    try {
+      final bytes = await File(path).length();
+      final samples = (bytes - 44) / 2;
+      return (samples / 16000 * 1000).round();
+    } catch (_) {
+      return _seconds * 1000;
+    }
   }
 
   Future<void> _stopRecording() async {
@@ -211,7 +228,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         title: 'New Meeting', // the pipeline replaces it (LLM title/date)
         createdAt: DateTime.now(),
-        durationMs: _seconds * 1000,
+        // Real duration from the recorded file, not from the UI timer:
+        // the timer can lose ticks while the app is unfocused — the WAV
+        // on disk cannot lie.
+        durationMs: await _audioDurationMs(path),
         language: _language.code,
         audioPath: path,
         notes: _pendingNotes,

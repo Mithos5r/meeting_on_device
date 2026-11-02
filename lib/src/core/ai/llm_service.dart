@@ -27,8 +27,7 @@ class LlmService {
       return MeetingAnalysis.empty();
     }
 
-    final chat = _modelService.chat;
-    if (chat == null) {
+    if (!_modelService.hasModel) {
       throw Exception('LLM model not loaded');
     }
 
@@ -45,6 +44,9 @@ Transcript:
 $excerpt
 ''';
 
+    // Fresh session: the prompt is self-contained, and accumulated
+    // history would overflow the 2048-token window.
+    final chat = await _modelService.freshChat();
     final response = StringBuffer();
     await for (final token in _modelService.sendMessageStream(chat, prompt)) {
       response.write(token);
@@ -75,10 +77,9 @@ Answer concisely and accurately based only on the meeting context. Write the
 answer in the same language as the meeting context.
 ''';
 
-    final chat = _modelService.chat;
-    if (chat == null) {
-      throw Exception('Chat not initialized');
-    }
+    // Fresh session: self-contained prompt (context + question); a shared
+    // session would accumulate turns until the prefill overflows.
+    final chat = await _modelService.freshChat();
 
     final response = StringBuffer();
     await for (final token in _modelService.sendMessageStream(chat, prompt)) {

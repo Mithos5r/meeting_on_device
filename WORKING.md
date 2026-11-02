@@ -399,6 +399,24 @@ Infrastructure (verify flutter_edge_ai 2.5.5 APIs first):
   public repos only — no token, by decision). Selection persists on
   success only.
 
+## Update - Fase 6 hotfixes: chat overflow + recording duration (2026-11-02)
+User testing (swap tiny→base worked; base is ~2x slower per chunk than
+tiny — the expected accuracy/robustness trade-off, tiny stays one swap
+away) surfaced two real bugs:
+- Ask AI died after a few turns with "chosen prefill work group size
+  exceeds available state entries" then a cascading "Task failed with
+  state 7": the chat SESSION accumulated turns on top of each full
+  prompt until the 2048-token window overflowed. ModelService.freshChat()
+  now closes any previous session and creates a new one — every request
+  (analysis AND Q&A) is self-contained, all context rides in the prompt.
+  AiManager.loadModels no longer creates a long-lived chat.
+- The recording timer never cancelled a previous Timer.periodic (two
+  starts would double-speed the counter), and the meeting's durationMs
+  came from that UI counter — which loses ticks whenever the app is
+  unfocused. Now _startTimer() cancels any previous timer, and durationMs
+  is computed from the recorded WAV itself (16 kHz mono 16-bit →
+  (bytes-44)/2 samples), with the counter as last-resort fallback.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

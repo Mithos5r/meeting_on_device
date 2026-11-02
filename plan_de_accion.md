@@ -297,6 +297,22 @@ el detalle. *(Pendiente de probar por el usuario.)*
 por URL; el viejo se borra al activar el nuevo; al reiniciar, el custom se
 valida y si está corrupto se repara. *(Pendiente de probar por el usuario.)*
 
+### 6.5 Hotfixes tras primera prueba (2026-11-02)
+- **Swap tiny→base verificado por el usuario** ✓. Nota de rendimiento: base
+  es ~2× más lenta por chunk que tiny (290 MB f32 vs 151 MB) — trade-off
+  esperado precisión/idioma; tiny sigue a un swap de distancia.
+- **Overflow del chat**: tras varios turnos, "chosen prefill work group
+  size exceeds available state entries" + "Task failed with state 7" — la
+  sesión acumulaba historial sobre prompts completos hasta desbordar la
+  ventana de 2048 tokens. Fix: `ModelService.freshChat()` — cada request
+  (análisis y Q&A) va en sesión nueva y autocontenida;
+  `AiManager.loadModels` ya no crea chat longevo.
+- **Duración de grabación**: el timer no cancelaba un `Timer.periodic`
+  previo (doble arranque = contador a doble velocidad) y `durationMs`
+  salía del contador UI (que pierde ticks con la app sin foco). Fix:
+  cancelación previa en `_startTimer` + `durationMs` calculado del WAV
+  real (16 kHz mono 16-bit), contador solo de fallback.
+
 ---
 
 ## FASE 7 — Settings: borrar todo
