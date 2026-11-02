@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -25,7 +24,8 @@ class RecordingScreen extends ConsumerStatefulWidget {
   ConsumerState<RecordingScreen> createState() => _RecordingScreenState();
 }
 
-class _RecordingScreenState extends ConsumerState<RecordingScreen> {
+class _RecordingScreenState extends ConsumerState<RecordingScreen>
+    with WidgetsBindingObserver {
   Timer? _timer;
   Timer? _noteToastTimer;
   int _seconds = 0;
@@ -37,15 +37,41 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   WhisperLanguage _language = kWhisperLanguages.first;
   String? _pinnedNoteTime;
 
+  /// Set when the mic permission was refused — returning from Settings
+  /// (app resume) retries the start once.
+  bool _permissionRefused = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WakelockPlus.enable();
     _loadSavedLanguage();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startRecording();
     });
     _startTimer();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _noteToastTimer?.cancel();
+    WakelockPlus.disable();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Returning from system Settings with the mic now allowed: retry.
+    if (state == AppLifecycleState.resumed &&
+        _permissionRefused &&
+        !_recorder.isRecording) {
+      _permissionRefused = false;
+      _startRecording();
+    }
   }
 
   Future<void> _loadSavedLanguage() async {
@@ -64,101 +90,61 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   Future<void> _startRecording() async {
     if (!mounted) return;
 
-    PermissionStatus status = await Permission.microphone.status;
-
-    if (!status.isGranted) {
-      status = await Permission.microphone.request();
+    // Cross-platform gate through the record package itself: on iOS and
+    // Android it requests the runtime permission, on macOS it fires the
+    // system TCC prompt. permission_handler has NO macOS implementation —
+    // gating on it there never prompts and the app never even appears in
+    // System Settings > Microphone.
+    if (!await _recorder.hasPermission()) {
+      if (!mounted) return;
+      _permissionRefused = true;
+      _showMicrophoneDialog();
+      return;
     }
+    _permissionRefused = false;
 
-    if (!mounted) return;
-
-    if (status.isGranted) {
-      _recordingFileName =
-          'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
-      try {
-        await _recorder.startRecording(_recordingFileName!);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to start recording: $e')),
-          );
-        }
+    _recordingFileName = 'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
+    try {
+      await _recorder.startRecording(_recordingFileName!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to start recording: $e')),
+        );
       }
-      return;
     }
-
-    if (status.isPermanentlyDenied) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Microphone permission required'),
-          content: const Text(
-            'Microphone access has been permanently denied. Please enable it in Settings to record meetings.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                context.pop();
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                PermissionService.instance.openSettings();
-                context.pop();
-              },
-              child: const Text('Open Settings'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    if (status.isDenied) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Microphone permission required'),
-          content: const Text(
-            'This app needs microphone access to record meetings.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                context.pop();
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                _startRecording();
-              },
-              child: const Text('Try Again'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Microphone permission required')),
-    );
-    context.pop();
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _noteToastTimer?.cancel();
-    WakelockPlus.disable();
-    _recorder.dispose();
-    super.dispose();
+  Future<void> _showMicrophoneDialog() async {
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Microphone access required'),
+        content: const Text(
+          'This app needs microphone access to record meetings. '
+          'If no permission prompt appeared, allow it in Settings and come '
+          'back — recording will start automatically.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+              PermissionService.instance.openSettings();
+            },
+            child: const Text('Open Settings'),
+          ),
+        ],
+      ),
+    );
+    if (retry != true && mounted) {
+      // Stay on the screen — the app-resume observer retries once the user
+      // grants the permission and returns.
+      _permissionRefused = true;
+    }
   }
 
   void _startTimer() {
@@ -343,30 +329,33 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.paddingMd,
-          AppSpacing.spaceSm,
-          AppSpacing.paddingMd,
-          AppSpacing.paddingLg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildKeepAwakeBanner(),
-            const SizedBox(height: AppSpacing.spaceMd),
-            _buildTitleRow(),
-            const SizedBox(height: AppSpacing.spaceMd),
-            _buildTimerRow(),
-            const SizedBox(height: AppSpacing.spaceSm),
-            _buildWaveformCard(),
-            if (_pinnedNoteTime != null) ...[
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.paddingMd,
+            AppSpacing.spaceSm,
+            AppSpacing.paddingMd,
+            AppSpacing.paddingLg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildKeepAwakeBanner(),
               const SizedBox(height: AppSpacing.spaceMd),
-              _buildNoteToast(),
+              _buildTitleRow(),
+              const SizedBox(height: AppSpacing.spaceMd),
+              _buildTimerRow(),
+              const SizedBox(height: AppSpacing.spaceSm),
+              _buildWaveformCard(),
+              if (_pinnedNoteTime != null) ...[
+                const SizedBox(height: AppSpacing.spaceMd),
+                _buildNoteToast(),
+              ],
+              const SizedBox(height: AppSpacing.spaceMd),
+              _buildControlsPanel(),
             ],
-            const SizedBox(height: AppSpacing.spaceMd),
-            _buildControlsPanel(),
-          ],
+          ),
         ),
       ),
     );

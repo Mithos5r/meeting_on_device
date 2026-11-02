@@ -518,11 +518,11 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
 
   Widget _buildSummaryTab(MeetingSession meeting) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.paddingMd,
         0,
         AppSpacing.paddingMd,
-        AppSpacing.paddingLg,
+        AppSpacing.paddingLg + MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -977,76 +977,80 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
   }
 
   Widget _buildChatInput(MeetingSession meeting) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.paddingMd),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
-          borderRadius: AppRounded.borderRadiusXxl,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLow,
-                borderRadius: AppRounded.borderRadiusXl,
+    // Keep the input above the iOS home indicator.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.paddingMd),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLowest,
+            borderRadius: AppRounded.borderRadiusXxl,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
-              child: const Icon(
-                Icons.mic,
-                size: 20,
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            Expanded(
-              child: TextField(
-                controller: _chatController,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText: 'Ask a question about this session…',
-                  hintStyle: AppTypography.bodyMd.copyWith(
-                    color: AppColors.outline,
-                  ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: AppRounded.borderRadiusXl,
                 ),
-                style: AppTypography.bodyMd.copyWith(
-                  color: AppColors.onSurface,
+                child: const Icon(
+                  Icons.mic,
+                  size: 20,
+                  color: AppColors.onSurfaceVariant,
                 ),
-                onSubmitted: (_) => _ask(meeting),
               ),
-            ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: AppRounded.borderRadiusXl,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Expanded(
+                child: TextField(
+                  controller: _chatController,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: 'Ask a question about this session…',
+                    hintStyle: AppTypography.bodyMd.copyWith(
+                      color: AppColors.outline,
+                    ),
                   ),
-                ],
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                  onSubmitted: (_) => _ask(meeting),
+                ),
               ),
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                onPressed: _asking ? null : () => _ask(meeting),
-                icon: const Icon(Icons.send, size: 20, color: Colors.white),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: AppRounded.borderRadiusXl,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: _asking ? null : () => _ask(meeting),
+                  icon: const Icon(Icons.send, size: 20, color: Colors.white),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

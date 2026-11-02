@@ -34,9 +34,13 @@ class _BottomTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = shell.currentIndex;
+    // 'pb-safe': extend the bar's surface under the iOS home indicator while
+    // keeping the tab content above it (a plain SafeArea would leave the
+    // indicator floating on a bare strip).
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
-      height: 64,
+      padding: EdgeInsets.only(bottom: bottomInset),
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.9),
         border: const Border(
@@ -50,31 +54,34 @@ class _BottomTabBar extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          _tabItem(
-            context: context,
-            icon: Icons.mic,
-            label: 'Meetings',
-            selected: index == 0,
-            onTap: () => _goBranch(0),
-          ),
-          _recordButton(context),
-          _tabItem(
-            context: context,
-            icon: Icons.memory,
-            label: 'Models',
-            selected: index == 1,
-            onTap: () => _goBranch(1),
-          ),
-          _tabItem(
-            context: context,
-            icon: Icons.tune,
-            label: 'Settings',
-            selected: index == 2,
-            onTap: () => _goBranch(2),
-          ),
-        ],
+      child: SizedBox(
+        height: 64,
+        child: Row(
+          children: [
+            _tabItem(
+              context: context,
+              icon: Icons.mic,
+              label: 'Meetings',
+              selected: index == 0,
+              onTap: () => _goBranch(0),
+            ),
+            _recordButton(context),
+            _tabItem(
+              context: context,
+              icon: Icons.memory,
+              label: 'Models',
+              selected: index == 1,
+              onTap: () => _goBranch(1),
+            ),
+            _tabItem(
+              context: context,
+              icon: Icons.tune,
+              label: 'Settings',
+              selected: index == 2,
+              onTap: () => _goBranch(2),
+            ),
+          ],
+        ),
       ),
     );
   }

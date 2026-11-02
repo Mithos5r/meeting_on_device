@@ -99,38 +99,41 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen> {
         ),
         actions: [_buildOfflinePill()],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.paddingMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeroCard(meeting, processing),
-            const SizedBox(height: AppSpacing.spaceLg),
-            _buildOverallProgress(processing),
-            const SizedBox(height: AppSpacing.spaceLg),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                'PIPELINE STAGES',
-                style: AppTypography.labelMd.copyWith(
-                  color: AppColors.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.paddingMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeroCard(meeting, processing),
+              const SizedBox(height: AppSpacing.spaceLg),
+              _buildOverallProgress(processing),
+              const SizedBox(height: AppSpacing.spaceLg),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'PIPELINE STAGES',
+                  style: AppTypography.labelMd.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.spaceSm),
-            ...List.generate(4, (index) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: index == 3 ? 0 : AppSpacing.spaceSm,
-                ),
-                child: _buildStep(index, processing),
-              );
-            }),
-            const SizedBox(height: AppSpacing.spaceLg),
-            _buildButtons(processing),
-          ],
+              const SizedBox(height: AppSpacing.spaceSm),
+              ...List.generate(4, (index) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == 3 ? 0 : AppSpacing.spaceSm,
+                  ),
+                  child: _buildStep(index, processing),
+                );
+              }),
+              const SizedBox(height: AppSpacing.spaceLg),
+              _buildButtons(processing),
+            ],
+          ),
         ),
       ),
     );

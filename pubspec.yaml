@@ -12,7 +12,7 @@ dependencies:
 
   # Edge AI - Local inference
   flutter_edge_ai: ^2.5.5
-  flutter_edge_ai_litertlm: ^1.19.1red
+  flutter_edge_ai_litertlm: ^1.19.1
   flutter_edge_ai_speech: ^0.5.13
 
   # Forced above the transitive 9.6.4: 9.6.5 (2026-10-29) carries iOS
