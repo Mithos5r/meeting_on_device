@@ -1025,6 +1025,9 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
               Expanded(
                 child: TextField(
                   controller: _chatController,
+                  // The simulator + Mac hardware keyboard can emit a dead
+                  // key as standalone text ("´ó" when typing "ó").
+                  inputFormatters: [DeadKeySanitizingFormatter()],
                   decoration: InputDecoration(
                     isCollapsed: true,
                     border: InputBorder.none,

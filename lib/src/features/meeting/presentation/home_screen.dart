@@ -280,6 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Expanded(
                         child: TextField(
                           controller: _searchController,
+                          inputFormatters: [DeadKeySanitizingFormatter()],
                           decoration: InputDecoration(
                             isCollapsed: true,
                             border: InputBorder.none,

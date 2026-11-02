@@ -230,6 +230,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
         content: TextField(
           controller: controller,
           autofocus: true,
+          inputFormatters: [DeadKeySanitizingFormatter()],
           decoration: const InputDecoration(hintText: 'Meeting title'),
         ),
         actions: [

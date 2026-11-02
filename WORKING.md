@@ -211,6 +211,17 @@ Fase 1 implemented:
 - Tilde duplication ("´ó") in Ask AI: hypothesis = simulator + Mac
   hardware keyboard dead keys; awaiting user verification (no code change).
 
+## Update - Fase 1 verified; tilde fix + plan docs (2026-11-02)
+User verified all Phase 1 fixes. The tilde duplication persisted and is NOT
+just the simulator artifact (only that TextField, other Flutter apps fine),
+so a defensive fix went in: DeadKeySanitizingFormatter (ui/components) drops
+a spacing accent (´ ` ¨ ^ ~) when it lands immediately before a letter —
+exactly the "´ó" signature — leaving everything else untouched. Applied to
+the three free-text fields (Ask AI chat, Home search, title editing). Also:
+user archived the mockups under docs/design/old (historical reference);
+references in WORKING.md and plan_de_accion.md updated; the mixed commit was
+split (c95b753 move, 4dc8f6f fase 1).
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

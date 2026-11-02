@@ -10,7 +10,7 @@
 
 | Fase | Estado |
 |---|---|
-| 1 — Bugs críticos | ✅ Completada (2026-11-02) — 1.5 pendiente de verificación del usuario |
+| 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo aplicado, pendiente de re-verificación |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -68,13 +68,20 @@
   durante la transición ("flash gris") antes de asentarse.
 - **Fix aplicado**: cambio de color instantáneo (`Container` sin animación).
 
-### 1.5 Tilde duplicada en el chat ("´ó") — ⏳ pendiente de verificación
+### 1.5 Tilde duplicada en el chat ("´ó") — 🔧 fix defensivo aplicado
 - **Síntoma**: al escribir "ó" en el Ask AI aparece "´ó".
-- **Hipótesis principal**: artefacto del **simulador iOS con teclado físico del
-  Mac** (dead keys). Verificar: Simulator → I/O → Keyboard → desactivar
-  *Connect Hardware Keyboard*, o probar en dispositivo real.
-- **Acción**: NO cambiar código todavía; si se reproduce en dispositivo real,
-  investigar inputFormatters/autocorrect del TextField.
+- **Evidencia del usuario**: persiste tras la Fase 1, ocurre SOLO en ese
+  TextField y no en otras apps Flutter suyas → no es solo el artefacto del
+  simulador.
+- **Fix aplicado**: `DeadKeySanitizingFormatter` (ui/components) — un
+  `TextInputFormatter` que elimina el acento suelto (spacing acute/grave/
+  diaeresis/circumflex/tilde) cuando va **inmediatamente antes de una letra**
+  ("´ó" → "ó"). Quirúrgico e inofensivo en hardware/teclado correcto (no-op),
+  aplicado a los tres campos de texto: chat Ask AI, buscador Home y edición
+  de título.
+- **Pendiente**: re-verificación del usuario (¿"ó" sale limpio?). Si con el
+  teclado en pantalla del simulador NO pasaba, la causa de fondo es el
+  puente sim+teclado físico; el formatter la enmascara en cualquier caso.
 
 **Criterios de aceptación Fase 1**: grabar dos veces seguidas procesa ambas;
 la reunión más nueva arriba; el buscador no filtra en cada tecla; los tabs
