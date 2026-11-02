@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -748,15 +750,22 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
             borderRadius: AppRounded.borderRadiusFull,
             child: SizedBox(
               height: 12,
+              // A Row measures non-flex children with UNBOUNDED width — the
+              // FractionallySizedBox this used to build crashed on its first
+              // render with real data ("BoxConstraints forces an infinite
+              // width"). Expanded flex distributes the bounded width by talk
+              // share, matching the mockup's percentage segments.
               child: Row(
-                children: speakers
-                    .map(
-                      (speaker) => FractionallySizedBox(
-                        widthFactor: totals[speaker]! / totalChars,
-                        child: Container(color: speakerColors[speaker]),
+                children: [
+                  for (final speaker in speakers)
+                    Expanded(
+                      flex: math.max(
+                        1,
+                        (totals[speaker]! / totalChars * 1000).round(),
                       ),
-                    )
-                    .toList(),
+                      child: Container(color: speakerColors[speaker]),
+                    ),
+                ],
               ),
             ),
           ),

@@ -175,6 +175,20 @@ Fixes:
 - pill shows READY when not recording (small deviation from the mockup,
   which only depicts the recording state)
 
+## Update - Speaker Breakdown bar crashed the detail screen (2026-11-02)
+First end-to-end pipeline run SUCCEEDED (record → Whisper → LLM analysis),
+and opening the meeting detail exploded: "BoxConstraints forces an infinite
+width" from meeting_detail_screen.dart:754 — the detail had never rendered
+with real data before. Root cause: the talk-share bar was a Row of
+FractionallySizedBox(widthFactor: share) — a Row measures non-flex children
+with UNBOUNDED width, and widthFactor needs a bounded parent width. Fixed
+with Expanded(flex: share-per-mille) per speaker, which distributes the
+bounded width proportionally — the same percentage segments as the mockup
+(docs/design/meeting_details_and_q_a/code.html: 62%/38% bar). The other two
+FractionallySizedBox uses (download check, processing) sit inside a Stack
+(bounded) and are fine; scanned the detail for remaining
+widthFactor/infinity/IntrinsicWidth patterns — clean.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
