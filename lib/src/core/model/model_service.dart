@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 
+import '../downloads/http_model_downloader.dart';
 import '../downloads/stall_guard.dart';
 import 'model_config.dart';
 
@@ -29,28 +32,41 @@ class ModelService {
     return await FlutterEdgeAi.isModelInstalled(config.fileName);
   }
 
+  /// Download and activate the LLM.
+  ///
+  /// Idempotent: returns immediately when already installed. The file is
+  /// fetched with our own HTTP client (Range-resumable) — NOT
+  /// background_downloader, whose iOS tasks were observed stuck
+  /// `enqueued`-forever as the first download of a fresh install too
+  /// (bdl#529; verified even after a simulator restart). Installing from the
+  /// downloaded file registers the model and sets it active; the active
+  /// model restores across app restarts.
   Future<void> downloadModel({
     required void Function(int progress) onProgress,
     String? huggingFaceToken,
-  }) {
-    // Same stall guard as the STT install: the LLM (2.59 GB) can hit the
-    // background_downloader iOS enqueued-forever stall (issue #529).
-    return runInstallWithStallGuard(
-      run: (touch, token) {
+  }) async {
+    if (await isModelInstalled()) return;
+
+    final modelsDir = await appModelsDirectory();
+    final modelFile = File('${modelsDir.path}/${config.fileName}');
+
+    await runInstallWithStallGuard(
+      run: (touch, token) async {
+        await downloadFileWithProgress(
+          url: Uri.parse(config.url),
+          destination: modelFile,
+          touch: touch,
+          cancelToken: token,
+          onProgress: onProgress,
+        );
+        touch(); // local-file registration stays inside the watchdog window
         return FlutterEdgeAi.installModel(
-              modelType: config.modelType,
-              fileType: config.fileType,
-            )
-            .fromNetwork(config.url, token: huggingFaceToken)
-            .withProgress((progress) {
-              touch();
-              onProgress(progress);
-            })
-            .withCancelToken(token)
-            .install();
+          modelType: config.modelType,
+          fileType: config.fileType,
+        ).fromFile(modelFile.path).withCancelToken(token).install();
       },
-      // The LLM is 2.59 GB: post-download file processing (hash/move) can
-      // legitimately take a while without progress ticks — allow more slack.
+      // Generous window: with byte-level touch() only a truly dead stream
+      // can exceed it.
       timeout: const Duration(seconds: 150),
     );
   }

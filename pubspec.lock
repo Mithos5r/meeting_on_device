@@ -58,7 +58,7 @@ packages:
     source: hosted
     version: "2.13.1"
   background_downloader:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: background_downloader
       sha256: "4df9b2a2d5b78b883ebd4b6338cbc1b541ea3482da24112339468a66a7492b43"

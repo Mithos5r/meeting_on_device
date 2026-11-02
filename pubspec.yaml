@@ -15,11 +15,6 @@ dependencies:
   flutter_edge_ai_litertlm: ^1.19.1
   flutter_edge_ai_speech: ^0.5.13
 
-  # Forced above the transitive 9.6.4: 9.6.5 (2026-10-29) carries iOS
-  # downloader bug fixes — a task can sit `enqueued` forever on iOS 18.4+/26
-  # (background_downloader#529), which stalled the Whisper download.
-  background_downloader: ^9.6.5
-
   # State management
   flutter_riverpod: ^3.4.3
   hooks_riverpod: ^3.4.3

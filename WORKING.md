@@ -91,6 +91,25 @@ Fixes (commit bc3709d):
 - SttService.install(): early-return if installed; else own-download to Documents/models/ + installStt().modelFromFile().tokenizerFromFile() — registered for isModelInstalled, active model restores across restarts; network reinstall after fromFile is avoided (package throws ModelStorageException for that)
 - Gemma keeps the package downloader (first task always worked; guard as backstop)
 
+## Update - All model downloads bypass background_downloader (2026-11-02)
+Even after the simulator restart, the LLM download stalled `enqueued`-forever
+as the FIRST task of a fresh install — with flutter_edge_ai 2.5.4 AND 2.5.5
+(verified: smart_downloader.dart is byte-identical between them; the 2.5.5
+expectedSize/probe features are opt-in and TTS-only, inert for us). The
+deterministic taskIds also make the stall guard's retry a duplicate enqueue,
+which the iOS URLSession never picks up. Conclusion: bdl#529 is real and
+conditions-dependent; our own HttpClient (proven with Whisper's 151 MB) is
+the reliable path.
+- http_model_downloader.dart: Range resume added (.part files; 206 appends,
+  200 restarts clean, stalls/cancels keep the prefix — critical for the
+  2.59 GB LLM)
+- ModelService.downloadModel: gate isInstalled -> own HTTP download ->
+  installModel(...).fromFile(); stall guard (150 s, byte-level touch)
+- background_downloader direct dependency removed (transitive again;
+  no model download uses it now)
+- Both models now download with real byte-level progress regardless of
+  first/second task position
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
