@@ -31,51 +31,74 @@ class SttService {
 
   /// Download and activate the Whisper model + tokenizer.
   ///
-  /// Idempotent: returns immediately when the model is already installed —
-  /// which also protects an app-file (`fromFile`) install from ever being
-  /// re-attempted over the network (that combination throws
-  /// `ModelStorageException` in the package).
-  ///
-  /// The files are fetched with our own HTTP client — NOT
-  /// background_downloader — because on iOS 18.4+/26 a downloader task can
-  /// sit `enqueued` forever as the second download of a session (issue #529;
-  /// verified: cancel + re-enqueue does not un-stick it). Installing from
-  /// the downloaded files registers the model (`isInstalled` becomes true)
-  /// and sets it active; the active model restores across app restarts.
+  /// Idempotent AND self-healing: when the model is already installed the
+  /// files are health-checked — the package only verifies existence on
+  /// install, so a corrupt file (a gzip body saved by an earlier buggy
+  /// download) registers fine and explodes at load time. A bad file is
+  /// re-downloaded **in place**, on the same path the manager's records
+  /// point at — no reinstall, no record surgery.
   Future<void> install({
     void Function(int progress)? onModelProgress,
     void Function(int progress)? onTokenizerProgress,
   }) async {
-    if (await isInstalled()) return;
-
     final modelsDir = await appModelsDirectory();
     final modelFile = File('${modelsDir.path}/${kWhisperModel.modelFileName}');
     final tokenizerFile = File(
       '${modelsDir.path}/${kWhisperModel.tokenizerFileName}',
     );
 
+    final installed = await isInstalled();
+    var needModel = !installed;
+    var needTokenizer = !installed;
+    if (installed) {
+      needModel = !(await isHealthyModelFile(modelFile));
+      needTokenizer = !(await isHealthyTokenizerFile(tokenizerFile));
+      if (!needModel && !needTokenizer) return;
+    }
+
     await runInstallWithStallGuard(
       run: (touch, token) async {
-        await downloadFileWithProgress(
-          url: Uri.parse(kWhisperModel.modelUrl),
-          destination: modelFile,
-          touch: touch,
-          cancelToken: token,
-          onProgress: onModelProgress,
-        );
-        await downloadFileWithProgress(
-          url: Uri.parse(kWhisperModel.tokenizerUrl),
-          destination: tokenizerFile,
-          touch: touch,
-          cancelToken: token,
-          onProgress: onTokenizerProgress,
-        );
-        touch(); // registration of local files stays inside the window
-        return FlutterEdgeAi.installStt()
-            .modelFromFile(modelFile.path)
-            .tokenizerFromFile(tokenizerFile.path)
-            .ofType(kWhisperModel.sttModelType)
-            .install();
+        // No Range resume from a file we just declared bad — its .part may
+        // carry the same corruption. Fresh download of that file only.
+        Future<void> refresh(
+          File file,
+          Uri url,
+          void Function(int progress)? onProgress,
+        ) async {
+          final partial = File('${file.path}.part');
+          if (await partial.exists()) await partial.delete();
+          if (await file.exists()) await file.delete();
+          await downloadFileWithProgress(
+            url: url,
+            destination: file,
+            touch: touch,
+            cancelToken: token,
+            onProgress: onProgress,
+          );
+        }
+
+        if (needModel) {
+          await refresh(
+            modelFile,
+            Uri.parse(kWhisperModel.modelUrl),
+            onModelProgress,
+          );
+        }
+        if (needTokenizer) {
+          await refresh(
+            tokenizerFile,
+            Uri.parse(kWhisperModel.tokenizerUrl),
+            onTokenizerProgress,
+          );
+        }
+        if (!installed) {
+          touch(); // local-file registration stays inside the window
+          return FlutterEdgeAi.installStt()
+              .modelFromFile(modelFile.path)
+              .tokenizerFromFile(tokenizerFile.path)
+              .ofType(kWhisperModel.sttModelType)
+              .install();
+        }
       },
     );
   }

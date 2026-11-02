@@ -120,6 +120,28 @@ recording screen was first reached (models had blocked onboarding until now).
 Fixed by moving the key inside the root dict; verified with PlistBuddy on the
 built app.
 
+## Update - Tokenizer was saved as gzip; downloads now demand identity (2026-11-02)
+STT load failed: "Failed to decode data using encoding 'utf-8'" on
+tokenizer.json. Diagnosis from the file itself: it started with the gzip magic
+(1f 8b 08) — 662 KB of compressed body instead of the 2,480,466-byte JSON
+(HF gzips SMALL files whenever the client accepts gzip, and Dart's HttpClient
+advertises gzip by default even with autoUncompress off — the same gotcha the
+package's own size-probe documents and fixes with Accept-Encoding: identity).
+The .tflite and .litertlm were verified byte-exact and healthy (large files
+are not compressed). The package only checks file EXISTENCE on install, so
+the corrupt tokenizer registered fine and exploded at load — and our
+isInstalled() gate would never re-download it.
+Fixes:
+- http_model_downloader: Accept-Encoding: identity on every request; a 206
+  must continue exactly at the partial's end (Content-Range verified, else
+  the partial is dropped and the attempt restarts)
+- Health checks: looksLikeGzip / isHealthyTokenizerFile (plain UTF-8 JSON) /
+  isHealthyModelFile
+- SttService.install + ModelService.downloadModel are self-healing: installed
+  models get their files checked, and a bad file is re-downloaded IN PLACE
+  (same path the manager's records point at — no reinstall, no record
+  surgery; the healthy 151 MB model is not re-downloaded)
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

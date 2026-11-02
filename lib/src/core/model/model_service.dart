@@ -34,24 +34,30 @@ class ModelService {
 
   /// Download and activate the LLM.
   ///
-  /// Idempotent: returns immediately when already installed. The file is
-  /// fetched with our own HTTP client (Range-resumable) — NOT
-  /// background_downloader, whose iOS tasks were observed stuck
-  /// `enqueued`-forever as the first download of a fresh install too
-  /// (bdl#529; verified even after a simulator restart). Installing from the
-  /// downloaded file registers the model and sets it active; the active
-  /// model restores across app restarts.
+  /// Idempotent AND self-healing: when already installed, the file is
+  /// health-checked (the package only verifies existence — a gzip body or a
+  /// truncated file registers fine and explodes at load). A bad file is
+  /// re-downloaded in place, on the path the manager's records point at.
   Future<void> downloadModel({
     required void Function(int progress) onProgress,
     String? huggingFaceToken,
   }) async {
-    if (await isModelInstalled()) return;
-
     final modelsDir = await appModelsDirectory();
     final modelFile = File('${modelsDir.path}/${config.fileName}');
 
+    final installed = await isModelInstalled();
+    if (installed) {
+      if (await isHealthyModelFile(modelFile)) return;
+      // Corrupt on disk — fall through and re-download it in place.
+    }
+
     await runInstallWithStallGuard(
       run: (touch, token) async {
+        // Fresh download only — no resume from a file declared bad: its
+        // .part may carry the same corruption.
+        final partial = File('${modelFile.path}.part');
+        if (await partial.exists()) await partial.delete();
+        if (await modelFile.exists()) await modelFile.delete();
         await downloadFileWithProgress(
           url: Uri.parse(config.url),
           destination: modelFile,
@@ -59,11 +65,13 @@ class ModelService {
           cancelToken: token,
           onProgress: onProgress,
         );
-        touch(); // local-file registration stays inside the watchdog window
-        return FlutterEdgeAi.installModel(
-          modelType: config.modelType,
-          fileType: config.fileType,
-        ).fromFile(modelFile.path).withCancelToken(token).install();
+        if (!installed) {
+          touch(); // local-file registration stays inside the window
+          return FlutterEdgeAi.installModel(
+            modelType: config.modelType,
+            fileType: config.fileType,
+          ).fromFile(modelFile.path).withCancelToken(token).install();
+        }
       },
       // Generous window: with byte-level touch() only a truly dead stream
       // can exceed it.
