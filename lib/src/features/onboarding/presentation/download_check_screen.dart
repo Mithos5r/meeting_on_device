@@ -24,6 +24,8 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
   bool isDownloading = false;
   double llmProgress = 0.0;
   double whisperProgress = 0.0;
+  bool llmError = false;
+  bool whisperError = false;
 
   bool get allReady => llmReady && whisperReady;
 
@@ -53,7 +55,11 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
   }
 
   Future<void> _downloadModels() async {
-    setState(() => isDownloading = true);
+    setState(() {
+      isDownloading = true;
+      llmError = false;
+      whisperError = false;
+    });
     try {
       if (!llmReady) {
         await ModelService.instance.downloadModel(
@@ -69,7 +75,7 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
       }
       if (!whisperReady) {
         // Idempotent: skips files already on disk and (re-)sets the model as
-        // the active STT model.
+        // the active STT model. A stall cancels + retries once, then throws.
         await SttService.instance.install(
           onModelProgress: (progress) {
             if (!mounted) return;
@@ -101,8 +107,19 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Download failed: $e')));
+        setState(() {
+          // Flag whichever model was still pending when the failure hit.
+          if (!llmReady) llmError = true;
+          if (!whisperReady) whisperError = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Download failed: $e\nTap "Download Models" to retry.',
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -176,13 +193,17 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                       icon: Icons.mic,
                       iconBackgroundColor: AppColors.surfaceContainerLow,
                       iconForegroundColor: AppColors.primary,
-                      status: whisperReady
+                      status: whisperError
+                          ? ModelDownloadStatus.error
+                          : whisperReady
                           ? ModelDownloadStatus.ready
                           : isDownloading
                           ? ModelDownloadStatus.downloading
                           : ModelDownloadStatus.pending,
                       progress: whisperProgress,
-                      sizeText: whisperReady
+                      sizeText: whisperError
+                          ? 'Download failed'
+                          : whisperReady
                           ? '151 MB / 151 MB'
                           : '${(whisperProgress * _kWhisperMB).toInt()} MB / 151 MB',
                     ),
@@ -193,13 +214,17 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                       icon: Icons.psychology,
                       iconBackgroundColor: AppColors.secondaryFixed,
                       iconForegroundColor: AppColors.secondary,
-                      status: llmReady
+                      status: llmError
+                          ? ModelDownloadStatus.error
+                          : llmReady
                           ? ModelDownloadStatus.ready
                           : isDownloading
                           ? ModelDownloadStatus.downloading
                           : ModelDownloadStatus.pending,
                       progress: llmProgress,
-                      sizeText: llmReady
+                      sizeText: llmError
+                          ? 'Download failed'
+                          : llmReady
                           ? '2.59 GB / 2.59 GB'
                           : '${(llmProgress * _kLlmMB).toInt()} MB / 2590 MB',
                     ),

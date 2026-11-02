@@ -1,5 +1,6 @@
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 
+import '../downloads/stall_guard.dart';
 import 'model_config.dart';
 
 /// Owns the model lifecycle: detection, download, loading into memory and the
@@ -31,14 +32,27 @@ class ModelService {
   Future<void> downloadModel({
     required void Function(int progress) onProgress,
     String? huggingFaceToken,
-  }) async {
-    await FlutterEdgeAi.installModel(
-          modelType: config.modelType,
-          fileType: config.fileType,
-        )
-        .fromNetwork(config.url, token: huggingFaceToken)
-        .withProgress(onProgress)
-        .install();
+  }) {
+    // Same stall guard as the STT install: the LLM (2.59 GB) can hit the
+    // background_downloader iOS enqueued-forever stall (issue #529).
+    return runInstallWithStallGuard(
+      run: (touch, token) {
+        return FlutterEdgeAi.installModel(
+              modelType: config.modelType,
+              fileType: config.fileType,
+            )
+            .fromNetwork(config.url, token: huggingFaceToken)
+            .withProgress((progress) {
+              touch();
+              onProgress(progress);
+            })
+            .withCancelToken(token)
+            .install();
+      },
+      // The LLM is 2.59 GB: post-download file processing (hash/move) can
+      // legitimately take a while without progress ticks — allow more slack.
+      timeout: const Duration(seconds: 150),
+    );
   }
 
   Future<InferenceModel> loadModel({PreferredBackend? preferredBackend}) async {

@@ -5,6 +5,7 @@ import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 
 import '../audio/chunk_processor.dart';
 import '../audio/wav_utils.dart';
+import '../downloads/stall_guard.dart';
 import '../model/whisper_model_config.dart';
 
 /// Speech-to-text with the local Whisper model (flutter_edge_ai_speech).
@@ -32,17 +33,32 @@ class SttService {
   /// Idempotent: files already on disk are skipped and the model is simply
   /// (re-)set as the active STT model — which also restores the active model
   /// after an app restart. Progress callbacks report 0-100 per file.
+  ///
+  /// Guarded against the background_downloader iOS stall (issue #529): if a
+  /// task sits enqueued with no progress it is cancelled and retried once,
+  /// then surfaces a clear TimeoutException instead of hanging forever.
   Future<void> install({
     void Function(int progress)? onModelProgress,
     void Function(int progress)? onTokenizerProgress,
-  }) async {
-    await FlutterEdgeAi.installStt()
-        .modelFromNetwork(kWhisperModel.modelUrl)
-        .tokenizerFromNetwork(kWhisperModel.tokenizerUrl)
-        .ofType(kWhisperModel.sttModelType)
-        .withModelProgress(onModelProgress ?? (_) {})
-        .withTokenizerProgress(onTokenizerProgress ?? (_) {})
-        .install();
+  }) {
+    return runInstallWithStallGuard(
+      run: (touch, token) {
+        return FlutterEdgeAi.installStt()
+            .modelFromNetwork(kWhisperModel.modelUrl)
+            .tokenizerFromNetwork(kWhisperModel.tokenizerUrl)
+            .ofType(kWhisperModel.sttModelType)
+            .withModelProgress((progress) {
+              touch();
+              onModelProgress?.call(progress);
+            })
+            .withTokenizerProgress((progress) {
+              touch();
+              onTokenizerProgress?.call(progress);
+            })
+            .withCancelToken(token)
+            .install();
+      },
+    );
   }
 
   /// Transcribe a recorded 16 kHz mono 16-bit WAV meeting file.
