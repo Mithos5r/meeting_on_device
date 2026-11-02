@@ -118,10 +118,18 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     _recordingFileName = 'meeting_${DateTime.now().millisecondsSinceEpoch}.wav';
     try {
       await _recorder.startRecording(_recordingFileName!);
-      // Recording is real from here on — only now may the timer and the
-      // REC UI reflect it.
+      // A FRESH run: this screen instance survives between recordings (the
+      // shell keeps tab state), so the previous run's counter, pause state
+      // and notes must never leak into this one — the timer used to start
+      // from the previous total, which is exactly the misbehaving counter
+      // that was reported.
       if (mounted) {
-        setState(() => _recordingStarted = true);
+        setState(() {
+          _recordingStarted = true;
+          _seconds = 0;
+          _isPaused = false;
+          _pendingNotes.clear();
+        });
       }
       _startTimer();
       _listenToLoudness();

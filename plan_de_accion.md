@@ -312,6 +312,14 @@ valida y si está corrupto se repara. *(Pendiente de probar por el usuario.)*
   salía del contador UI (que pierde ticks con la app sin foco). Fix:
   cancelación previa en `_startTimer` + `durationMs` calculado del WAV
   real (16 kHz mono 16-bit), contador solo de fallback.
+- **Contador arrastrado entre grabaciones** (confirmado por el usuario:
+  cronómetro en vivo disparatado, duración en processing correcta): la
+  pantalla vive en la tab del shell, cuyo **estado persiste** — `_seconds`
+  no se reseteaba tras una grabación completada (solo en el caso "stop
+  sin grabar") → la siguiente grabación arrancaba el contador desde el
+  total anterior; las **notas pendientes también se arrastraban** a la
+  reunión siguiente. Fix: reset completo (`_seconds`, `_isPaused`,
+  `_pendingNotes`) al arrancar cada grabación nueva.
 
 ---
 

@@ -416,6 +416,14 @@ away) surfaced two real bugs:
   unfocused. Now _startTimer() cancels any previous timer, and durationMs
   is computed from the recorded WAV itself (16 kHz mono 16-bit →
   (bytes-44)/2 samples), with the counter as last-resort fallback.
+- Counter carried over between recordings (user confirmed: live
+  stopwatch misbehaving, processing duration correct): the screen lives
+  in the shell tab whose STATE PERSISTS — _seconds was never reset after
+  a completed recording (only on the "stop without recording" path), so
+  the next recording started its stopwatch from the previous total; the
+  pending NOTES also leaked into the next meeting. Now every new
+  recording starts from a full reset (_seconds, _isPaused,
+  _pendingNotes).
 
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
