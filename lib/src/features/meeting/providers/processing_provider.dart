@@ -104,10 +104,16 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
       var keyPoints = <String>[];
       var actionItems = <ActionItem>[];
       var speakerSegments = <SpeakerSegment>[];
+      var speakerRoles = <SpeakerRole>[];
+      var llmTitle = '';
       try {
         await AiManager.instance.loadModels();
         final analysis = await LlmService().analyzeMeeting(transcript);
         if (analysis.summary.isNotEmpty) summary = analysis.summary;
+        llmTitle = analysis.title;
+        speakerRoles = analysis.speakers
+            .map((s) => SpeakerRole(name: s.name, role: s.role))
+            .toList();
         keyPoints = analysis.keyPoints;
         actionItems = analysis.actionItems
             .asMap()
@@ -144,11 +150,13 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
       final completedMeeting = meeting.copyWith(
         status: MeetingStatus.completed,
         completedAt: DateTime.now(),
+        title: llmTitle.isNotEmpty ? llmTitle : _fallbackTitle(meeting),
         fullTranscript: transcript,
         summary: summary,
         keyPoints: keyPoints,
         actionItems: actionItems,
         speakerSegments: speakerSegments,
+        speakerRoles: speakerRoles,
       );
       await ref.read(meetingProvider.notifier).addMeeting(completedMeeting);
       _discard();
@@ -157,6 +165,7 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
       final failedMeeting = meeting.copyWith(
         status: MeetingStatus.error,
         completedAt: DateTime.now(),
+        title: _fallbackTitle(meeting),
         summary: 'Processing failed: $e',
       );
       await ref.read(meetingProvider.notifier).addMeeting(failedMeeting);
@@ -189,6 +198,27 @@ class ProcessingPipelineNotifier extends Notifier<ProcessingState> {
     final sentences = transcript.split(RegExp(r'[.!?]+\s'));
     final excerpt = sentences.take(3).join('. ').trim();
     return excerpt.isEmpty ? transcript : excerpt;
+  }
+
+  /// Date-based title when the LLM gives none (empty transcript or LLM
+  /// unavailable) — more useful in the list than a bare "New Meeting".
+  String _fallbackTitle(MeetingSession meeting) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final d = meeting.createdAt;
+    return 'Meeting — ${months[d.month - 1]} ${d.day}, ${d.year}';
   }
 }
 

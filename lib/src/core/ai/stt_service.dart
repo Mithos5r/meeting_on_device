@@ -24,9 +24,22 @@ class SttService {
 
   final ChunkProcessor _chunkProcessor;
 
-  /// Whether the Whisper model file is already on disk.
-  Future<bool> isInstalled() {
-    return FlutterEdgeAi.isModelInstalled(kWhisperModel.modelFileName);
+  /// Whether a Whisper model is installed — the current default (base) OR
+  /// the legacy tiny from pre-base installs, so those keep working.
+  Future<bool> isInstalled() async => await installedModelFileName() != null;
+
+  /// The installed STT model file name: the current default (base) or the
+  /// legacy tiny from earlier installs. `null` when none is installed.
+  Future<String?> installedModelFileName() async {
+    if (await FlutterEdgeAi.isModelInstalled(kWhisperModel.modelFileName)) {
+      return kWhisperModel.modelFileName;
+    }
+    if (await FlutterEdgeAi.isModelInstalled(
+      kWhisperModel.legacyTinyFileName,
+    )) {
+      return kWhisperModel.legacyTinyFileName;
+    }
+    return null;
   }
 
   /// Download and activate the Whisper model + tokenizer.
@@ -43,12 +56,20 @@ class SttService {
     void Function(int progress)? onTokenizerProgress,
   }) async {
     final modelsDir = await appModelsDirectory();
-    final modelFile = File('${modelsDir.path}/${kWhisperModel.modelFileName}');
+    // Self-heal the model that is ACTUALLY installed — an existing tiny
+    // install keeps its tiny (and its manager records) — while fresh
+    // installs download the current default (base).
+    final installedFile = await installedModelFileName();
+    final modelFileName = installedFile ?? kWhisperModel.modelFileName;
+    final modelUrl = installedFile == kWhisperModel.legacyTinyFileName
+        ? kWhisperModel.legacyTinyUrl
+        : kWhisperModel.modelUrl;
+    final modelFile = File('${modelsDir.path}/$modelFileName');
     final tokenizerFile = File(
       '${modelsDir.path}/${kWhisperModel.tokenizerFileName}',
     );
 
-    final installed = await isInstalled();
+    final installed = installedFile != null;
     var needModel = !installed;
     var needTokenizer = !installed;
     if (installed) {
@@ -81,7 +102,7 @@ class SttService {
         if (needModel) {
           await fetch(
             modelFile,
-            Uri.parse(kWhisperModel.modelUrl),
+            Uri.parse(modelUrl),
             isHealthyModelFile,
             onModelProgress,
           );

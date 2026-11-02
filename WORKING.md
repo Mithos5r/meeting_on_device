@@ -222,6 +222,33 @@ user archived the mockups under docs/design/old (historical reference);
 references in WORKING.md and plan_de_accion.md updated; the mixed commit was
 split (c95b753 move, 4dc8f6f fase 1).
 
+## Update - Fase 2: language end-to-end + whisper base default (2026-11-02)
+Why the analysis came out in English on a Spanish recording: two stacked
+causes — Whisper's 'auto' default transcribes INTO English (documented,
+honestly labelled in the picker), and the LLM prompt was English-only with
+no output-language instruction. Fixes:
+- llm_service: analysis prompt now asks for "title" (3-6 words) and
+  "speakers" [{name, role}] alongside the previous fields, and demands
+  everything be written in the SAME LANGUAGE as the transcript; Q&A prompt
+  answers in the context's language too. MeetingAnalysis + tolerant parser
+  extended (title, SpeakerRoleResult; graceful degradation as always).
+- meeting_session: new persisted SpeakerRole {name, role} list
+  (speakerRoles) — populated by the pipeline, rendered in Fase 4.
+- processing_provider: the completed meeting takes the LLM title; fallback
+  "Meeting — <Mon D, YYYY>" when the LLM gives none (also for failed
+  meetings, no more bare "New Meeting").
+- whisper_model_config: default is now Whisper Base f32 (290,082,636 B,
+  litert-community/whisper-base) — far more robust than tiny on long
+  recordings. The multilingual tokenizer is shared across whisper
+  tiny/base/small, and litert-community/whisper-base ships none (404), so
+  the tokenizer URL stays the tiny repo's.
+- stt_service: installations that already have tiny keep it —
+  installedModelFileName() recognizes base OR legacy tiny, install()
+  self-heals whichever is actually installed (in place, same records); only
+  fresh installs download base. Deliberate swaps come in Fase 6.
+- Screens updated from "Whisper Tiny / 151 MB" to "Whisper Base / 290 MB"
+  (models, download check, home engine tag).
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

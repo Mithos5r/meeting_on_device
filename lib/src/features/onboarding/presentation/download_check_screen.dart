@@ -6,8 +6,8 @@ import '../../../ui/components/components.dart';
 import '../../../core/model/model_service.dart';
 import '../../../core/ai/stt_service.dart';
 
-/// Approximate download sizes, in MB (Whisper Tiny f32 / Gemma 4 E2B).
-const _kWhisperMB = 151.0;
+/// Approximate download sizes, in MB (Whisper Base f32 / Gemma 4 E2B).
+const _kWhisperMB = 290.0;
 const _kLlmMB = 2590.0;
 
 class DownloadCheckScreen extends StatefulWidget {
@@ -189,7 +189,7 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                     const SizedBox(height: AppSpacing.spaceSm),
                     ModelDownloadCard(
                       title: 'Speech-to-Text Engine',
-                      subtitle: 'Whisper Tiny • 30 s window',
+                      subtitle: 'Whisper Base • 30 s window',
                       icon: Icons.mic,
                       iconBackgroundColor: AppColors.surfaceContainerLow,
                       iconForegroundColor: AppColors.primary,
@@ -204,8 +204,8 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                       sizeText: whisperError
                           ? 'Download failed'
                           : whisperReady
-                          ? '151 MB / 151 MB'
-                          : '${(whisperProgress * _kWhisperMB).toInt()} MB / 151 MB',
+                          ? '290 MB / 290 MB'
+                          : '${(whisperProgress * _kWhisperMB).toInt()} MB / 290 MB',
                     ),
                     const SizedBox(height: AppSpacing.spaceMd),
                     ModelDownloadCard(
@@ -493,7 +493,7 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                 ),
                 const SizedBox(height: AppSpacing.spaceXs),
                 Text(
-                  'Whisper STT (151 MB) + LiteRT-LM Gemma 4 E2B (2.59 GB) '
+                  'Whisper STT (290 MB) + LiteRT-LM Gemma 4 E2B (2.59 GB) '
                   'saved to encrypted on-device storage.',
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.onSurfaceVariant,

@@ -401,7 +401,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         dateTime: meeting.createdAt,
                         durationMinutes: (meeting.durationMs / 60000).round(),
                         language: meeting.language,
-                        modelTag: 'Whisper Tiny + Gemma 4',
+                        modelTag: 'Whisper Base + Gemma 4',
                         preview: meeting.previewSummary,
                         actionCount: meeting.actionItems.length,
                         onTap: () => context.push('/meeting/${meeting.id}'),

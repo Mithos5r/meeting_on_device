@@ -10,7 +10,8 @@
 
 | Fase | Estado |
 |---|---|
-| 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo aplicado, pendiente de re-verificación |
+| 1 — Bugs críticos | ✅ Completada y **verificada por el usuario** (2026-11-02) — 1.5 fix defensivo verificado |
+| 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -89,40 +90,42 @@ cambian sin flash gris. *(Pendientes de probar por el usuario en la app)*
 
 ---
 
-## FASE 2 — Idioma end-to-end
+## FASE 2 — Idioma end-to-end — ✅ Completada (2026-11-02)
 
-### 2.1 Prompt de análisis (`llm_service.dart`)
-- Añadir al JSON pedido: `"title"` (título corto de la reunión) y
-  `"speakers": [{"name": "...", "role": "..."}]` (rol de cada uno en la
-  conversación, p.ej. "moderó", "presentó la roadmap").
-- Añadir instrucción: **todo el contenido generado en el mismo idioma que la
-  transcripción** (title, summary, keyPoints, actionItems, roles, nombres).
-- Extender `MeetingAnalysis` + parser tolerante con los campos nuevos
-  (title, speakers con role — degradar a "Speaker N" si falta).
+### 2.1 Prompt de análisis (`llm_service.dart`) — ✅
+- JSON pedido ampliado con `"title"` (3-6 palabras) y
+  `"speakers": [{"name", "role"}]`; instrucción de escribir **todo en el
+  idioma del transcript** (solo las keys JSON en inglés).
+- `MeetingAnalysis` + parser tolerante extendidos (title,
+  `SpeakerRoleResult`; degradación elegante si faltan campos).
 
-### 2.2 Chat (`answerQuestion`)
-- Misma instrucción de idioma: responder en el idioma del contexto/transcript.
+### 2.2 Chat (`answerQuestion`) — ✅
+- Responde en el idioma del contexto de la reunión.
 
-### 2.3 Título de la reunión generado por el LLM
-- `processing_provider`: al completar, usar `analysis.title` (fallback:
-  "Meeting — <fecha>" si el LLM no devuelve título o el transcript está vacío).
+### 2.3 Título de la reunión generado por el LLM — ✅
+- `processing_provider` usa `analysis.title`; fallback **"Meeting — Mon D,
+  YYYY"** cuando el LLM no da título (transcript vacío / LLM caído), también
+  para reuniones fallidas.
 
-### 2.4 Whisper base como default (`whisper_model_config.dart`)
-- URL modelo: `litert-community/whisper-base/resolve/main/whisper_base_30s_f32.tflite`
-  (290.082.636 bytes, verificado con HEAD). El repo **no trae tokenizer.json**
-  (404 verificado): se usa el mismo de hoy (`openai/whisper-tiny` tokenizer) —
-  el vocabulario multilingüe de Whisper es compartido por tiny/base/small.
-- **Instalaciones existentes (ya con tiny descargado) NO se re-descargan
-  automáticamente**: el swap a base se hace desde la pantalla Models (Fase 6).
-- Mantiene el TODO abierto de buscar whisper base int8 (~74 MB) en otros repos.
+### 2.4 Whisper base como default (`whisper_model_config.dart`) — ✅
+- Modelo: `litert-community/whisper-base/whisper_base_30s_f32.tflite`
+  (290.082.636 B). Tokenizer: el de openai/whisper-tiny (vocab multilingüe
+  compartido; el repo base no trae tokenizer.json).
+- **Instalaciones existentes con tiny NO se re-descargan**:
+  `installedModelFileName()` reconoce base O legacy tiny; `install()`
+  self-healea el que esté instalado de verdad (in place, mismos records);
+  solo instalaciones frescas descargan base. El swap deliberado llega con
+  la Fase 6.
+- Pantallas actualizadas a "Whisper Base / 290 MB" (Models, Download Check,
+  tag del Home).
 
-### 2.5 Selector de idioma en la grabación
-- Ya existe y persiste; su default `auto` transcribe a inglés (etiquetado
-  honesto — NO cambiar sin detección real). Con base + idioma explícito (`es`)
-  el transcript sale en español y todo el análisis le sigue.
+### 2.5 Selector de idioma en la grabación — ✅ (sin cambios)
+- Ya existía y persiste; `auto` → English sigue etiquetado honesto.
 
-**Criterios de aceptación Fase 2**: grabar en español (idioma `es` elegido) →
-título, resumen, roles y chat en español; audio largo robusto con base.
+**Criterios de aceptación Fase 2**: grabar en español (idioma `es`
+elegido) → título, resumen y roles en español; audio largo robusto con
+base. *(Pendiente de probar por el usuario — su instalación actual sigue
+con tiny hasta el swap de la Fase 6; el prompt/idioma sí aplica ya.)*
 
 ---
 

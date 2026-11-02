@@ -11,6 +11,10 @@ class MeetingSession {
   final List<String> keyPoints;
   final List<ActionItem> actionItems;
   final List<SpeakerSegment> speakerSegments;
+
+  /// Speaker → role-in-conversation, produced by the LLM analysis (empty
+  /// for pre-roles meetings; shown in the Speaker Breakdown).
+  final List<SpeakerRole> speakerRoles;
   final MeetingStatus status;
 
   MeetingSession({
@@ -26,6 +30,7 @@ class MeetingSession {
     this.keyPoints = const [],
     this.actionItems = const [],
     this.speakerSegments = const [],
+    this.speakerRoles = const [],
     this.status = MeetingStatus.recording,
   });
 
@@ -43,6 +48,7 @@ class MeetingSession {
       'keyPoints': keyPoints,
       'actionItems': actionItems.map((e) => e.toJson()).toList(),
       'speakerSegments': speakerSegments.map((e) => e.toJson()).toList(),
+      'speakerRoles': speakerRoles.map((e) => e.toJson()).toList(),
       'status': status.name,
     };
   }
@@ -73,6 +79,11 @@ class MeetingSession {
               ?.map((e) => SpeakerSegment.fromJson(e))
               .toList() ??
           [],
+      speakerRoles:
+          (json['speakerRoles'] as List?)
+              ?.map((e) => SpeakerRole.fromJson(e))
+              .toList() ??
+          const [],
       status: MeetingStatus.values.firstWhere(
         (e) => e.name == json['status'],
         orElse: () => MeetingStatus.recording,
@@ -90,6 +101,7 @@ class MeetingSession {
     List<String>? keyPoints,
     List<ActionItem>? actionItems,
     List<SpeakerSegment>? speakerSegments,
+    List<SpeakerRole>? speakerRoles,
     MeetingStatus? status,
   }) {
     return MeetingSession(
@@ -105,6 +117,7 @@ class MeetingSession {
       keyPoints: keyPoints ?? this.keyPoints,
       actionItems: actionItems ?? this.actionItems,
       speakerSegments: speakerSegments ?? this.speakerSegments,
+      speakerRoles: speakerRoles ?? this.speakerRoles,
       status: status ?? this.status,
     );
   }
@@ -193,4 +206,17 @@ class SpeakerSegment {
     startTimeMs: json['startTimeMs'],
     endTimeMs: json['endTimeMs'],
   );
+}
+
+/// Speaker and their role in the conversation (LLM diarization output).
+class SpeakerRole {
+  final String name;
+  final String role;
+
+  const SpeakerRole({required this.name, required this.role});
+
+  Map<String, dynamic> toJson() => {'name': name, 'role': role};
+
+  factory SpeakerRole.fromJson(Map<String, dynamic> json) =>
+      SpeakerRole(name: json['name'] ?? 'Speaker', role: json['role'] ?? '');
 }

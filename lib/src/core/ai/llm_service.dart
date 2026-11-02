@@ -6,9 +6,10 @@ import '../model/model_service.dart';
 class LlmService {
   final ModelService _modelService = ModelService.instance;
 
-  /// Analyze a transcript into summary / key points / action items / speaker
-  /// segments. The model is prompted for strict JSON; [MeetingAnalysisParser]
-  /// tolerates fences, prose around the JSON and shape drift.
+  /// Analyze a transcript into title / summary / key points / action items /
+  /// speaker roles / speaker segments. The model is prompted for strict
+  /// JSON; [MeetingAnalysisParser] tolerates fences, prose around the JSON
+  /// and shape drift.
   Future<MeetingAnalysis> analyzeMeeting(String transcript) async {
     if (transcript.trim().isEmpty) {
       return MeetingAnalysis.empty();
@@ -26,11 +27,16 @@ with ONLY a valid JSON object — no markdown fences, no extra text — with
 exactly this shape:
 
 {
+  "title": "short meeting title (3-6 words)",
   "summary": "2-3 sentence executive summary",
   "keyPoints": ["short takeaway", "..."],
   "actionItems": ["Assignee: task (if no assignee is mentioned, just the task)", "..."],
+  "speakers": [{"name": "Speaker 1", "role": "one line on their role in the conversation"}],
   "speakerSegments": [{"speaker": "Speaker 1", "text": "what they said"}]
 }
+
+Write the title, summary, keyPoints, actionItems, speaker names and roles in
+the SAME LANGUAGE as the transcript (only the JSON keys stay in English).
 
 Transcript:
 $transcript
@@ -59,7 +65,8 @@ $meetingContext
 
 Question: $question
 
-Answer concisely and accurately based only on the meeting context.
+Answer concisely and accurately based only on the meeting context. Write the
+answer in the same language as the meeting context.
 ''';
 
     final chat = _modelService.chat;
@@ -78,23 +85,37 @@ Answer concisely and accurately based only on the meeting context.
 
 /// Structured analysis result.
 class MeetingAnalysis {
+  final String title;
   final String summary;
   final List<String> keyPoints;
   final List<String> actionItems;
+  final List<SpeakerRoleResult> speakers;
   final List<SpeakerSegmentResult> speakerSegments;
 
   const MeetingAnalysis({
+    required this.title,
     required this.summary,
     required this.keyPoints,
     required this.actionItems,
+    required this.speakers,
     required this.speakerSegments,
   });
 
   const MeetingAnalysis.empty()
-    : summary = '',
+    : title = '',
+      summary = '',
       keyPoints = const [],
       actionItems = const [],
+      speakers = const [],
       speakerSegments = const [];
+}
+
+/// One speaker and their role in the conversation, as produced by the LLM.
+class SpeakerRoleResult {
+  final String name;
+  final String role;
+
+  const SpeakerRoleResult({required this.name, required this.role});
 }
 
 /// One attributed speaker turn, as produced by the LLM.
@@ -120,17 +141,21 @@ class MeetingAnalysisParser {
     final Map<String, dynamic>? json = _decodeJson(trimmed);
     if (json == null) {
       return MeetingAnalysis(
+        title: '',
         summary: _excerpt(trimmed),
         keyPoints: const [],
         actionItems: const [],
+        speakers: const [],
         speakerSegments: const [],
       );
     }
 
     return MeetingAnalysis(
+      title: _coerceString(json['title']) ?? '',
       summary: _coerceString(json['summary']) ?? _excerpt(trimmed),
       keyPoints: _coerceStringList(json['keyPoints']),
       actionItems: _coerceActionItems(json['actionItems']),
+      speakers: _coerceSpeakerRoles(json['speakers']),
       speakerSegments: _coerceSpeakerSegments(json['speakerSegments']),
     );
   }
@@ -214,6 +239,24 @@ class MeetingAnalysisParser {
         if (task != null) {
           results.add(assignee != null ? '$assignee: $task' : task);
         }
+      }
+    }
+    return results;
+  }
+
+  static List<SpeakerRoleResult> _coerceSpeakerRoles(Object? value) {
+    if (value is! List) return const [];
+    final results = <SpeakerRoleResult>[];
+    for (final item in value) {
+      if (item is Map) {
+        final name =
+            _coerceString(item['name']) ??
+            _coerceString(item['speaker']) ??
+            'Speaker';
+        final role = _coerceString(item['role']) ?? '';
+        results.add(SpeakerRoleResult(name: name, role: role));
+      } else if (item is String && item.trim().isNotEmpty) {
+        results.add(SpeakerRoleResult(name: item.trim(), role: ''));
       }
     }
     return results;
