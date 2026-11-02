@@ -360,6 +360,45 @@ A peak floor of -40 dB (linear 0.01) caps the gain so room noise is never
 amplified into a full-looking waveform: speaking normally rides at/near
 1.0, pauses and background noise stay visibly low.
 
+## Update - Fase 6: model swaps + custom HF models (2026-11-02)
+Models screen overhauled; swap infrastructure in the services.
+Infrastructure (verify flutter_edge_ai 2.5.5 APIs first):
+- uninstallModel(String modelId) works BY FILE NAME and never touches
+  fromFile files (ours to delete) — safe to call after the new model is
+  active. uninstallStt() has NO name: it removes the ACTIVE STT (records
+  of old model AND tokenizer) — so the STT swap uninstalls the old one
+  BEFORE registering the new one.
+- downloadHealthyFile early-exits when the destination is already on disk
+  and healthy (re-swaps to a previously downloaded model are instant, and
+  a swap interrupted after uninstall re-registers without re-downloading).
+- SttService: customModelUrl/customTokenizerUrl (persisted selection);
+  _activeTarget() = custom, else the installed model (legacy tiny keeps
+  self-healing), else the default (base); install() converges to the
+  TARGET (also recovers a swap interrupted after uninstallStt — it
+  re-downloads nothing and re-registers); swapTo() = fetch (early-exit)
+  → uninstallStt (old) → installStt (new, activates) → delete old model
+  file (never the shared tokenizer slot); service state flips to the new
+  selection, default when the URLs are the bundled ones.
+- ModelService.swapTo(config): fetch → dispose live chat/model →
+  installModel fromFile (registers+activates) → uninstallModel(old name)
+  → delete old file; same-config swaps just self-heal.
+- CustomLlmModel (model_config): Gemma-family .litertlm from a direct HF
+  file URL, fileName derived from the URL; run params mirror the default
+  (the container drives them).
+- ModelPreferences (new): persists custom_llm_url / custom_stt_model_url
+  / custom_stt_tokenizer_url; applyAtStartup() restores the selection
+  into the services before anything checks/installs (main.dart) — custom
+  models get the same self-heal/startup treatment as the defaults.
+- ModelsScreen: sections Speech-to-Text / Reasoning LLM; Whisper Base
+  (default), Tiny (with "on disk → instant" detection), Custom STT card,
+  Gemma, Custom LLM card. Active chips, per-operation progress, inline
+  errors. Every switch asks for confirmation first (both models coexist
+  on disk+memory until the new one activates). Custom forms are bottom
+  sheets with fields PRE-FILLED with the bundled model URLs and inline
+  validation (https, huggingface.co, resolve/main, correct extension;
+  public repos only — no token, by decision). Selection persists on
+  success only.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

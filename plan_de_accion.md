@@ -14,7 +14,8 @@
 | 2 — Idioma end-to-end | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 3 — Persistencia por reunión | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 4 — Detalle (UX) | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
-| 5 — Grabación en vivo | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
+| 5 — Grabación en vivo | ✅ Completada (2026-11-02) — **verificada por el usuario** (waveform real + notas) |
+| 6 — Models a fondo | ✅ Completada (2026-11-02) — pendiente de prueba por el usuario |
 | 2 — Idioma end-to-end | Pendiente |
 | 3 — Persistencia por reunión | Pendiente |
 | 4 — Detalle (UX) | Pendiente |
@@ -255,41 +256,46 @@ el detalle. *(Pendiente de probar por el usuario.)*
 
 ---
 
-## FASE 6 — Models a fondo
+## FASE 6 — Models a fondo — ✅ Completada (2026-11-02)
 
-### 6.1 Rediseño de la pantalla Models
-- Fuente visual (archivada): `docs/design/old/model_download_check/code.html`.
-  Tarjetas por
-  modelo con estado (activo / descargado / disponible), tamaño, idiomas.
+### 6.1 Pantalla Models — ✅
+- Rediseñada (sin mockup dedicado — lenguaje de diseño propio): secciones
+  Speech-to-Text / Reasoning LLM, tarjetas por modelo con estado (chip
+  "Active" / botón de acción / progreso / error inline).
 
-### 6.2 Whisper: base por defecto + tiny como opción descargable
-- Instalaciones nuevas descargan **base 290 MB** (Fase 2.4).
-- Tarjeta "Whisper Tiny — 151 MB" descargable desde Models.
-- **Flujo swap** (aplica a cualquier cambio de modelo): descargar el nuevo a
-  archivo nuevo → health-check (`downloadHealthyFile`) → instalar/activar
-  (`fromFile`) → **desinstalar el viejo** (`FlutterEdgeAi.uninstallStt()`) y
-  borrar sus archivos. Alerta previa: convivencia temporal de dos modelos.
+### 6.2 Whisper: base default + tiny descargable con swap — ✅
+- **Flujo swap** (verificado contra las APIs reales del paquete):
+  `uninstallModel` va **por nombre** (seguro tras activar el nuevo; nunca
+  borra archivos `fromFile` — los borramos nosotros); `uninstallStt` no
+  tiene nombre y elimina el STT **activo** → en STT se desinstala el
+  viejo **antes** de registrar el nuevo. `downloadHealthyFile` hace
+  early-exit si el destino ya está en disco y sano → re-swaps
+  instantáneos y recuperación de swaps interrumpidos sin re-descargar.
+- SttService.swapTo / ModelService.swapTo implementan el flujo completo
+  (descargar → validar → activar → desinstalar viejo → borrar archivo
+  viejo). El tokenizer compartido solo se re-descarga si cambia su URL.
+- Detección "on disk" en las tarjetas: switch instantáneo vs descarga.
 
-### 6.3 Modelos custom por URL de HuggingFace
-- Formulario (bottom sheet) con **campos prellenados al máximo**:
-  - LLM: URL del `.litertlm` (requerido), nombre (default = filename).
-  - STT: URL del `.tflite` (requerido) + URL del `tokenizer.json` (requerido),
-    nombre (default = filename).
-- Validación: HTTPS, host huggingface.co, path `resolve/main/...`, extensión
-  correcta. Solo públicos (sin token, decisión tomada).
-- Mismo flujo swap que 6.2 + **popup de alerta de memoria** antes de empezar:
-  "hasta el final de la descarga convivirán dos modelos en memoria/disco".
+### 6.3 Modelos custom por URL de HuggingFace — ✅
+- Formularios en bottom sheet con **campos prellenados** con los modelos
+  incluidos (LLM: URL `.litertlm`; STT: URL `.tflite` + tokenizer) y
+  validación inline (https, huggingface.co, `resolve/main`, extensión).
+  Solo repos públicos (sin token, decisión del usuario).
+- **Alerta de convivencia** antes de TODO swap: los dos modelos coexisten
+  en disco y memoria hasta que el nuevo se activa.
+- `CustomLlmModel` (fileName derivado de la URL; params de ejecución del
+  contenedor Gemma-family).
 
-### 6.4 Persistencia y arranque
-- Guardar la config del modelo activo (default o custom: URLs + nombre) en
-  shared_preferences.
-- Al iniciar la app: health-check de los customs igual que los defaults
-  (`isHealthy*` sobre sus archivos; si fallan → re-descargar in-place o
-  fallback al default).
+### 6.4 Persistencia y arranque — ✅
+- `ModelPreferences` guarda la selección custom (URLs) y
+  `applyAtStartup()` la restaura **antes** de cualquier check/instalación
+  (main.dart) → los customs reciben el mismo self-heal de arranque que
+  los defaults; `install()` de SttService converge al **target** activo
+  (custom/base/tiny).
 
 **Criterios de aceptación Fase 6**: puedo cambiar tiny↔base y poner un custom
 por URL; el viejo se borra al activar el nuevo; al reiniciar, el custom se
-valida y si está corrupto se repara.
+valida y si está corrupto se repara. *(Pendiente de probar por el usuario.)*
 
 ---
 
