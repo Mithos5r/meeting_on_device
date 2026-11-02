@@ -442,6 +442,21 @@ flag is false and the models are gone.
 All 7 phases of plan_de_accion.md are now implemented; the tracking table
 was also cleaned of leftover duplicate rows.
 
+## Update - Fase 7 hotfix: red screen after delete-all (2026-11-02)
+The wipe itself worked (user landed on the correct fresh-install flow),
+but the app then crashed building HomeScreen: LateInitializationError
+"_storage has already been initialized". Cause: ref.invalidate(
+meetingProvider) re-runs build() on the SAME notifier instance, and the
+notifier held a `late final` field assigned inside build() — the second
+assignment threw and left the provider in error state.
+Fixes:
+- MeetingNotifier / OnboardingNotifier: `late final` → `late` (re-build
+  safe; the other late finals in the app are widget AnimationControllers
+  initialized at declaration — different, safe pattern)
+- Settings: after the wipe, reload meetings the deterministic way —
+  await loadMeetings() (state empty BEFORE navigating) instead of
+  invalidating the provider mid-flow
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

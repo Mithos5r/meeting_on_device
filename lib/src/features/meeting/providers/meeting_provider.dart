@@ -8,7 +8,11 @@ final meetingStorageProvider = Provider<MeetingStorage>((ref) {
 });
 
 class MeetingNotifier extends Notifier<List<MeetingSession>> {
-  late final MeetingStorage _storage;
+  // NOT `late final`: Riverpod re-runs build() on invalidate/refresh with
+  // the SAME notifier instance — a late FINAL assigned in build() throws
+  // LateInitializationError on the second run (it crashed the app after
+  // the delete-all wipe).
+  late MeetingStorage _storage;
 
   @override
   List<MeetingSession> build() {

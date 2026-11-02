@@ -58,10 +58,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _wiping = true);
     try {
       await AppReset.wipeAll();
-      // Fresh in-memory state: meetings reload from the now-empty store,
-      // the onboarding flag goes back to false (the router redirect then
-      // enforces the fresh-install flow from the privacy screen).
-      ref.invalidate(meetingProvider);
+      // Fresh in-memory state, the deterministic way: reload the meetings
+      // from the now-empty store (NOT ref.invalidate — Riverpod re-runs
+      // build() on the SAME notifier instance, and a provider refresh
+      // mid-navigation left the app in a broken state once already), and
+      // put the onboarding flag back to false so the router redirect
+      // enforces the fresh-install flow from the privacy screen.
+      await ref.read(meetingProvider.notifier).loadMeetings();
       await ref.read(onboardingProvider.notifier).resetOnboarding();
       if (mounted) {
         context.go(AppRouter.privacyInfo);

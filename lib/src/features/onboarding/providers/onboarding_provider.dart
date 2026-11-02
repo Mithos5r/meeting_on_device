@@ -7,7 +7,9 @@ final onboardingStorageProvider = Provider<OnboardingStorage>((ref) {
 });
 
 class OnboardingNotifier extends Notifier<bool> {
-  late final OnboardingStorage _storage;
+  // NOT `late final` — same re-build safety as MeetingNotifier (Riverpod
+  // re-runs build() on the same instance when invalidated).
+  late OnboardingStorage _storage;
 
   @override
   bool build() {

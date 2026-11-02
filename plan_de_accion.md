@@ -345,6 +345,20 @@ valida y si está corrupto se repara. *(Pendiente de probar por el usuario.)*
 onboarding de descarga y el almacenamiento está limpio. *(Pendiente de
 probar por el usuario.)*
 
+### 7.1 Hotfix tras primera prueba (2026-11-02)
+- El wipe funcionó (volvió al flujo de recién instalada) pero la app cayó
+  en pantalla roja al montar Home: `LateInitializationError "_storage has
+  already been initialized"`. Causa: `ref.invalidate(meetingProvider)`
+  re-ejecuta `build()` sobre la **misma instancia** del notifier, y este
+  tenía un `late final` asignado dentro de `build()` → la segunda
+  asignación lanza y el provider queda en error.
+- Fix: `late final` → `late` en MeetingNotifier y OnboardingNotifier
+  (re-build safe; el resto de `late final` de la app son
+  AnimationControllers de widgets con inicializador en declaración —
+  patrón distinto y seguro), y el Settings recarga las reuniones de forma
+  determinista (`await loadMeetings()`, estado vacío **antes** de navegar)
+  en vez de invalidar el provider a mitad de flujo.
+
 ---
 
 ## Orden de ejecución
