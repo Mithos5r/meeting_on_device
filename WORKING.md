@@ -238,7 +238,7 @@ Polish and permissions:
 
 ## Regla: Revisar diseño antes de cambios visuales
 Antes de modificar CUALQUIER elemento visual (colores, layout, iconos, tipografía, espaciados, componentes):
-1. Buscar el diseño correspondiente en `docs/design/<nombre_pantalla>/code.html` y `docs/design/<nombre_pantalla>/screen.png`
+1. Buscar el diseño correspondiente en `docs/design/old/<nombre_pantalla>/code.html` y `docs/design/old/<nombre_pantalla>/screen.png` (los mockups están ARCHIVADOS como referencia histórica — mantienen la coherencia visual del producto)
 2. Comparar con la implementación actual
 3. Indicar explícitamente qué archivo de diseño se ha revisado (ruta completa)
 4. Si NO existe un diseño para ese elemento/componente concreto -> NO inventar iconos con variantes `FILL` complejas. Usar fallbacks con iconos Material estándar.

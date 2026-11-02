@@ -177,7 +177,7 @@ notas se ven en el detalle.
   `Stream<Amplitude>` (dBFS). `AudioRecorderService` lo expone (intervalo
   ~150-200 ms) y `AudioWaveformWidget` pinta un buffer circular de amplitudes
   reales (mapear dBFS aprox [-45..0] → altura de barra), manteniendo el estilo
-  visual del mockup (`docs/design/active_recording/code.html`).
+  visual del mockup archivado (`docs/design/old/active_recording/code.html`).
 
 ### 5.2 Notas durante la grabación
 - Botón "Note" → **bottom sheet con TextField**; cada pulsación abre un
@@ -194,7 +194,8 @@ las notas escritas aparecen en el detalle.
 ## FASE 6 — Models a fondo
 
 ### 6.1 Rediseño de la pantalla Models
-- Fuente visual: `docs/design/model_download_check/code.html`. Tarjetas por
+- Fuente visual (archivada): `docs/design/old/model_download_check/code.html`.
+  Tarjetas por
   modelo con estado (activo / descargado / disponible), tamaño, idiomas.
 
 ### 6.2 Whisper: base por defecto + tiny como opción descargable
@@ -251,7 +252,8 @@ tocan el modelo de datos). Cada fase = commits atómicos siguiendo WORKING.md:
 
 ## Reglas de trabajo (vigentes)
 
-- Fuente visual de verdad: `docs/design/<screen>/code.html` (revisar antes de
+- Fuente visual de referencia (archivada): `docs/design/old/<screen>/code.html`
+  (revisar antes de
   tocar cualquier elemento visual; fallbacks de iconos Material estándar, sin
   variantes FILL).
 - Sin live transcript preview durante la grabación (decisión permanente).
