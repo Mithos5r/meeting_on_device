@@ -5,6 +5,7 @@ import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 
 import '../audio/chunk_processor.dart';
 import '../audio/wav_utils.dart';
+import '../downloads/http_model_downloader.dart';
 import '../downloads/stall_guard.dart';
 import '../model/whisper_model_config.dart';
 
@@ -30,32 +31,50 @@ class SttService {
 
   /// Download and activate the Whisper model + tokenizer.
   ///
-  /// Idempotent: files already on disk are skipped and the model is simply
-  /// (re-)set as the active STT model — which also restores the active model
-  /// after an app restart. Progress callbacks report 0-100 per file.
+  /// Idempotent: returns immediately when the model is already installed —
+  /// which also protects an app-file (`fromFile`) install from ever being
+  /// re-attempted over the network (that combination throws
+  /// `ModelStorageException` in the package).
   ///
-  /// Guarded against the background_downloader iOS stall (issue #529): if a
-  /// task sits enqueued with no progress it is cancelled and retried once,
-  /// then surfaces a clear TimeoutException instead of hanging forever.
+  /// The files are fetched with our own HTTP client — NOT
+  /// background_downloader — because on iOS 18.4+/26 a downloader task can
+  /// sit `enqueued` forever as the second download of a session (issue #529;
+  /// verified: cancel + re-enqueue does not un-stick it). Installing from
+  /// the downloaded files registers the model (`isInstalled` becomes true)
+  /// and sets it active; the active model restores across app restarts.
   Future<void> install({
     void Function(int progress)? onModelProgress,
     void Function(int progress)? onTokenizerProgress,
-  }) {
-    return runInstallWithStallGuard(
-      run: (touch, token) {
+  }) async {
+    if (await isInstalled()) return;
+
+    final modelsDir = await appModelsDirectory();
+    final modelFile = File('${modelsDir.path}/${kWhisperModel.modelFileName}');
+    final tokenizerFile = File(
+      '${modelsDir.path}/${kWhisperModel.tokenizerFileName}',
+    );
+
+    await runInstallWithStallGuard(
+      run: (touch, token) async {
+        await downloadFileWithProgress(
+          url: Uri.parse(kWhisperModel.modelUrl),
+          destination: modelFile,
+          touch: touch,
+          cancelToken: token,
+          onProgress: onModelProgress,
+        );
+        await downloadFileWithProgress(
+          url: Uri.parse(kWhisperModel.tokenizerUrl),
+          destination: tokenizerFile,
+          touch: touch,
+          cancelToken: token,
+          onProgress: onTokenizerProgress,
+        );
+        touch(); // registration of local files stays inside the window
         return FlutterEdgeAi.installStt()
-            .modelFromNetwork(kWhisperModel.modelUrl)
-            .tokenizerFromNetwork(kWhisperModel.tokenizerUrl)
+            .modelFromFile(modelFile.path)
+            .tokenizerFromFile(tokenizerFile.path)
             .ofType(kWhisperModel.sttModelType)
-            .withModelProgress((progress) {
-              touch();
-              onModelProgress?.call(progress);
-            })
-            .withTokenizerProgress((progress) {
-              touch();
-              onTokenizerProgress?.call(progress);
-            })
-            .withCancelToken(token)
             .install();
       },
     );
