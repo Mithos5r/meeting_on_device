@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/model/model_service.dart';
+import '../../../core/ai/embedder_service.dart';
 import '../../../core/ai/stt_service.dart';
 
 /// Approximate download sizes, in MB (Whisper Base f32 / Gemma 4 E2B).
 const _kWhisperMB = 290.0;
 const _kLlmMB = 2590.0;
+const _kEmbedderMB = 157.0;
 
 class DownloadCheckScreen extends StatefulWidget {
   const DownloadCheckScreen({super.key});
@@ -20,12 +22,19 @@ class DownloadCheckScreen extends StatefulWidget {
 class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
   bool llmReady = false;
   bool whisperReady = false;
+  bool embedderReady = false;
   bool isChecking = true;
   bool isDownloading = false;
   double llmProgress = 0.0;
   double whisperProgress = 0.0;
+  double embedderProgress = 0.0;
   bool llmError = false;
   bool whisperError = false;
+  bool embedderError = false;
+
+  /// The optional embedder downloads via its own card action — never as part
+  /// of the main "Download Models" run.
+  bool embedderBusy = false;
 
   bool get allReady => llmReady && whisperReady;
 
@@ -40,15 +49,18 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
     try {
       final llm = await ModelService.instance.isModelInstalled();
       final whisper = await SttService.instance.isInstalled();
+      final embedder = await EmbedderService.instance.isInstalled();
       setState(() {
         llmReady = llm;
         whisperReady = whisper;
+        embedderReady = embedder;
         isChecking = false;
       });
     } catch (e) {
       setState(() {
         llmReady = false;
         whisperReady = false;
+        embedderReady = false;
         isChecking = false;
       });
     }
@@ -133,6 +145,45 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
       (llmReady ? _kLlmMB : llmProgress * _kLlmMB);
 
   double get _totalMb => _kWhisperMB + _kLlmMB;
+
+  /// Optional embedder install — its own action on its own card. Skipped
+  /// while the main download run is in flight (one big download at a time).
+  Future<void> _installEmbedder() async {
+    if (isDownloading || embedderBusy) return;
+    setState(() {
+      embedderBusy = true;
+      embedderError = false;
+    });
+    try {
+      await EmbedderService.instance.install(
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() {
+            embedderProgress = progress / 100.0;
+            if (progress >= 100) embedderReady = true;
+          });
+        },
+      );
+      if (mounted) {
+        setState(() {
+          embedderReady = true;
+          embedderProgress = 1.0;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => embedderError = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Semantic search model failed: $e'),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => embedderBusy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +279,67 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                           ? '2.59 GB / 2.59 GB'
                           : '${(llmProgress * _kLlmMB).toInt()} MB / 2590 MB',
                     ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    // OPTIONAL add-on: installs via its own action and never
+                    // gates the "Continue to App" button — keyword search
+                    // works without it (removal lives in the Models tab).
+                    ModelDownloadCard(
+                      title: 'Semantic Search Engine',
+                      subtitle: 'EmbeddingGemma 2 • optional',
+                      icon: Icons.manage_search,
+                      iconBackgroundColor: AppColors.tertiaryFixed,
+                      iconForegroundColor: AppColors.onTertiaryFixed,
+                      status: embedderError
+                          ? ModelDownloadStatus.error
+                          : embedderReady
+                          ? ModelDownloadStatus.ready
+                          : embedderBusy
+                          ? ModelDownloadStatus.downloading
+                          : ModelDownloadStatus.pending,
+                      progress: embedderProgress,
+                      pendingLabel: 'Optional',
+                      sizeText: embedderError
+                          ? 'Download failed'
+                          : embedderReady
+                          ? '157 MB / 157 MB'
+                          : '${(embedderProgress * _kEmbedderMB).toInt()} MB / 157 MB',
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    Text(
+                      'Upgrades Ask AI to semantic search — understands '
+                      'paraphrases and questions in other languages. Keyword '
+                      'search works without it, and it can be added later '
+                      'from the Models tab.',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (!embedderReady) ...[
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      SizedBox(
+                        height: 38,
+                        child: FilledButton.tonal(
+                          onPressed: isDownloading || embedderBusy
+                              ? null
+                              : _installEmbedder,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.tertiaryFixed,
+                            foregroundColor: AppColors.onTertiaryFixed,
+                            disabledBackgroundColor: AppColors.surfaceContainer,
+                            disabledForegroundColor: AppColors.onSurfaceVariant,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppRounded.borderRadiusLg,
+                            ),
+                          ),
+                          child: Text(
+                            embedderError ? 'Retry Install' : 'Install',
+                            style: AppTypography.labelMd,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.spaceLg),
                     _buildStorageProfile(),
                   ],
@@ -565,9 +677,12 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
+              // Main download waits while the optional embedder download is
+              // in flight (one big download at a time) — but "Continue to
+              // App" always works once the required models are ready.
               onPressed: allReady
                   ? () => context.go('/')
-                  : isDownloading
+                  : isDownloading || embedderBusy
                   ? null
                   : _downloadModels,
               style: ElevatedButton.styleFrom(
@@ -586,7 +701,7 @@ class _DownloadCheckScreenState extends State<DownloadCheckScreen> {
                   Text(
                     allReady ? 'Continue to App' : 'Download Models',
                     style: AppTypography.labelLg.copyWith(
-                      color: isDownloading
+                      color: isDownloading || embedderBusy
                           ? AppColors.onSurfaceVariant
                           : AppColors.onPrimary,
                     ),

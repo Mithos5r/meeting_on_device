@@ -510,6 +510,38 @@ Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
 improvement in plan_de_accion.md.
 
+## Update - Embedder on first-run screen + brand glyph in appbar (2026-11-03)
+EmbeddingGemma 2 now appears on the FIRST model-download screen
+(download_check_screen) — previously it was only discoverable in the Models
+tab after entering the app. Design: it is a THIRD card marked optional that
+installs via its OWN action button and NEVER gates the flow:
+- allReady, the router redirect and AiManager.areAllModelsReady() stay
+  LLM+STT-only (verified — the embedder was already excluded there)
+- the overall progress bar / _totalMb exclude its 157 MB
+- ModelDownloadCard gained a pendingLabel param ("Optional" instead of the
+  default "Queued" — an optional model never queues for the main run)
+- mutual exclusion: the main "Download Models" button waits while the
+  embedder download is in flight (and vice versa) — but "Continue to App"
+  always works once the required models are ready, even mid-embedder-install
+- removal stays in the Models tab only (onboarding is install-only)
+
+Home appbar branding: the generic Icons.mic in a solid box is now the actual
+app-icon glyph on the icon's gradient (primary -> primaryContainer) — an
+exact replica of the launcher mark. pubspec gained its first flutter:
+assets: section declaring ONLY assets/icon/meeting_on_device_icon.png (the
+other six icon PNGs are build-time inputs, not runtime assets). Image.asset
+uses cacheWidth/Height 96 so the 1024px source decodes at @3x size instead
+of burning ~4 MB of RAM.
+
+Embedder version lineage — verified against HuggingFace/Google (was
+suspicious: "Gemma 4 LLM but EmbeddingGemma 2?"): EmbeddingGemma's "2" is
+the EMBEDDER generation (v1 = embeddinggemma-300m, 2025, on Gemma 3; v2 =
+Oct 2026, built ON Gemma 4 — no EmbeddingGemma 3 exists). litert-community
+ships three LiteRT-LM exports: 740m (full multimodal), text-vision-440m,
+and text-270m — ours. text-270m is the correct one for text RAG; the
+official announcement even notes EmbeddingGemma 2 shares Gemma 4's
+tokenizer and is designed to run alongside it (our exact pairing).
+
 ## Update - App icon + splash screen (2026-11-03)
 Icon art: generated with Gemini from the "Escudo + micro" prompt — a white
 shield with the Intelligence Lilac accent. Technical review showed Gemini

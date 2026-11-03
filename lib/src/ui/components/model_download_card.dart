@@ -26,6 +26,11 @@ class ModelDownloadCard extends StatelessWidget {
   /// "Awaiting LLM slot").
   final String? footerNote;
 
+  /// Pending-state chip label and footer (default "Queued"). Lets OPTIONAL
+  /// models read as "Optional" instead of queued-for-download — an optional
+  /// model never downloads until its own action is tapped.
+  final String? pendingLabel;
+
   const ModelDownloadCard({
     super.key,
     required this.title,
@@ -38,6 +43,7 @@ class ModelDownloadCard extends StatelessWidget {
     required this.iconForegroundColor,
     this.speedText,
     this.footerNote,
+    this.pendingLabel,
   });
 
   @override
@@ -167,8 +173,8 @@ class ModelDownloadCard extends StatelessWidget {
         return _chip(
           background: AppColors.surfaceContainerHigh,
           foreground: AppColors.onSurfaceVariant,
-          icon: Icons.schedule,
-          label: 'Queued',
+          icon: pendingLabel == null ? Icons.schedule : null,
+          label: pendingLabel ?? 'Queued',
         );
       case ModelDownloadStatus.error:
         return _chip(
@@ -246,7 +252,7 @@ class ModelDownloadCard extends StatelessWidget {
       );
     }
     return Text(
-      footerNote ?? 'Queued',
+      footerNote ?? pendingLabel ?? 'Queued',
       style: AppTypography.labelSm.copyWith(color: AppColors.onSurfaceVariant),
     );
   }

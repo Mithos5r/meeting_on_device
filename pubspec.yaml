@@ -54,6 +54,12 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Runtime assets. NOTE: the other files under assets/icon/ are build-time
+  # inputs for flutter_launcher_icons / flutter_native_splash — only the glyph
+  # ships in the bundle.
+  assets:
+    - assets/icon/meeting_on_device_icon.png
+
   fonts:
     - family: Inter
       fonts:

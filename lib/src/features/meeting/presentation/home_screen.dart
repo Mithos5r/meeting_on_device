@@ -123,14 +123,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         elevation: 0,
         title: Row(
           children: [
+            // Brand mark: the app-icon glyph on the same gradient — exact
+            // replica of the launcher icon. cacheWidth/Height decodes at
+            // 96 px (crisp on @3x) instead of the source's 1024.
             Container(
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.primary, AppColors.primaryContainer],
+                ),
                 borderRadius: AppRounded.borderRadiusXl,
               ),
-              child: const Icon(Icons.mic, color: Colors.white, size: 18),
+              child: Image.asset(
+                'assets/icon/meeting_on_device_icon.png',
+                width: 24,
+                height: 24,
+                cacheWidth: 96,
+                cacheHeight: 96,
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(width: AppSpacing.spaceSm),
             Column(
