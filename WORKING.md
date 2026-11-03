@@ -510,6 +510,20 @@ Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
 improvement in plan_de_accion.md.
 
+## Update - Hotfix: language-picker bottom sheet overflow (2026-11-03)
+User report: tapping "Transcription language" in Settings threw a RenderFlex
+overflow of 44 px. Cause: the picker sheet was a non-scrollable
+Column(min) — header 92 px + 7 ListTiles x 56 px + 8 px = 492 px against the
+modal's ~448 px max height. The record screen's own picker (the pattern the
+Settings sheet copied) had the SAME latent bug — never seen because the user
+never opened it (which is exactly why their meeting stayed on 'auto').
+Fix (both pickers): the options now live in a
+Flexible -> ListView(shrinkWrap: true) — sizes to content when it fits,
+scrolls when it doesn't, at any screen height and with any future number of
+languages. Also updated the record-screen picker's stale subtitle: it still
+said "'Auto' uses the Whisper default, which outputs English" — wrong since
+the language fix; now "Auto uses the device's language", matching Settings.
+
 ## Update - Transcript quality: language forcing + hallucination cleaner + Ask AI v3 (2026-11-03)
 User report on a 7-minute recording: Key Takeaways/title only reflected the
 first topic, and Ask AI cited nonsense brackets ([~23], [key points],

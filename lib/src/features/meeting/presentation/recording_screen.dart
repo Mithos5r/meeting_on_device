@@ -370,38 +370,49 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
-                  "Whisper writes the transcript in this language. 'Auto' uses "
-                  'the Whisper default, which outputs English.',
+                  'Used when transcribing this recording. Auto uses the '
+                  "device's language.",
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.onSurfaceVariant,
                   ),
                 ),
               ),
-              ...kWhisperLanguages.map((language) {
-                final selected = language.code == _language.code;
-                return ListTile(
-                  leading: Icon(
-                    selected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    size: 20,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.outlineVariant,
-                  ),
-                  title: Text(
-                    language.label,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: AppColors.onSurface,
-                    ),
-                  ),
-                  onTap: () {
-                    setState(() => _language = language);
-                    _saveLanguage(language.code);
-                    Navigator.pop(context);
-                  },
-                );
-              }),
+              // Flexible + shrinkWrap: sizes to content when it fits, scrolls
+              // when the options exceed the sheet's max height (7 tiles + a
+              // header overflow a non-scrollable Column by ~44 px).
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    ...kWhisperLanguages.map((language) {
+                      final selected = language.code == _language.code;
+                      return ListTile(
+                        leading: Icon(
+                          selected
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 20,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.outlineVariant,
+                        ),
+                        title: Text(
+                          language.label,
+                          style: AppTypography.bodyMd.copyWith(
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        onTap: () {
+                          setState(() => _language = language);
+                          _saveLanguage(language.code);
+                          Navigator.pop(context);
+                        },
+                      );
+                    }),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
             ],
           ),

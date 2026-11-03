@@ -76,21 +76,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: AppTypography.bodySm,
               ),
             ),
-            for (final language in kWhisperLanguages)
-              ListTile(
-                title: Text(language.label),
-                leading: Icon(
-                  language.code == _language.code
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: AppColors.primary,
-                ),
-                onTap: () {
-                  setState(() => _language = language);
-                  _saveLanguage(language.code);
-                  Navigator.pop(sheetContext);
-                },
+            // Flexible + shrinkWrap: sizes to content when it fits, scrolls
+            // when the options exceed the sheet's max height (7 tiles + a
+            // header overflow a non-scrollable Column by ~44 px).
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final language in kWhisperLanguages)
+                    ListTile(
+                      title: Text(language.label),
+                      leading: Icon(
+                        language.code == _language.code
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        color: AppColors.primary,
+                      ),
+                      onTap: () {
+                        setState(() => _language = language);
+                        _saveLanguage(language.code);
+                        Navigator.pop(sheetContext);
+                      },
+                    ),
+                ],
               ),
+            ),
             const SizedBox(height: 8),
           ],
         ),
