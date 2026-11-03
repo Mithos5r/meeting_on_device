@@ -9,7 +9,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
 import '../../../core/ai/ai_manager.dart';
+import '../../../core/ai/embedder_service.dart';
 import '../../../core/ai/llm_service.dart';
+import '../../../core/ai/retrieval_service.dart';
 import '../providers/meeting_provider.dart';
 import '../models/meeting_session.dart';
 
@@ -36,10 +38,17 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
 
   bool _asking = false;
 
+  /// null = still checking. Whether Q&A retrieval runs hybrid (semantic +
+  /// lexical, EmbeddingGemma installed) or lexical only.
+  bool? _semanticSearch;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    EmbedderService.instance.isInstalled().then((installed) {
+      if (mounted) setState(() => _semanticSearch = installed);
+    });
   }
 
   @override
@@ -161,7 +170,10 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     String answer;
     try {
       await AiManager.instance.loadModels();
-      answer = await LlmService().answerQuestion(question, _qaContext(meeting));
+      answer = await LlmService().answerQuestion(
+        question,
+        await _qaContext(meeting, question),
+      );
     } catch (e) {
       answer =
           'The local LLM is not available right now. '
@@ -183,29 +195,22 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
     _scrollToBottom();
   }
 
-  /// Compact Q&A context for the 2048-token Gemma window: the distilled
-  /// fields carry the most signal per token and go first, then as much
-  /// transcript as fits — [LlmService.answerQuestion] clamps the total as
-  /// the last line of defense (the cut lands on the transcript tail).
-  String _qaContext(MeetingSession meeting) {
-    final buffer = StringBuffer();
-    final summary = meeting.summary ?? '';
-    if (summary.isNotEmpty) {
-      buffer.writeln('Summary: $summary');
-    }
-    if (meeting.keyPoints.isNotEmpty) {
-      buffer.writeln('Key points: ${meeting.keyPoints.join('; ')}');
-    }
-    if (meeting.actionItems.isNotEmpty) {
-      buffer.writeln(
-        'Action items: ${meeting.actionItems.map((a) => a.description).join('; ')}',
-      );
-    }
-    final transcript = (meeting.fullTranscript ?? '').trim();
-    if (transcript.isNotEmpty) {
-      buffer.writeln('Transcript (excerpt): $transcript');
-    }
-    return buffer.toString();
+  /// Q&A context via hybrid retrieval (Fase 8): the distilled fields first,
+  /// then the transcript chunks RELEVANT TO THIS QUESTION (each tagged with
+  /// its approximate minute) instead of a fixed opening excerpt — the
+  /// 2048-token window holds exactly what the question needs. Falls back
+  /// to the transcript opening when nothing scores. The LlmService clamp
+  /// stays as the last line of defense.
+  Future<String> _qaContext(MeetingSession meeting, String question) {
+    return RetrievalService.instance.buildContext(
+      cacheKey: meeting.id,
+      question: question,
+      transcript: meeting.fullTranscript ?? '',
+      durationMs: meeting.durationMs,
+      summary: meeting.summary ?? '',
+      keyPoints: meeting.keyPoints,
+      actionItems: meeting.actionItems.map((a) => a.description).toList(),
+    );
   }
 
   void _scrollToBottom() {
@@ -1096,7 +1101,8 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
             controller: _chatScroll,
             padding: const EdgeInsets.all(AppSpacing.paddingMd),
             children: [
-              // Local Vector Search Active callout
+              // Search-mode callout — REAL since Fase 8: hybrid semantic
+              // (EmbeddingGemma installed) or lexical-only retrieval.
               Container(
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: AppSpacing.spaceMd),
@@ -1125,13 +1131,27 @@ class _MeetingDetailScreenState extends ConsumerState<MeetingDetailScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Local Vector Search Active',
+                            _semanticSearch == null
+                                ? 'On-Device Search'
+                                : _semanticSearch!
+                                ? 'Semantic Search Active'
+                                : 'Lexical Search Active',
                             style: AppTypography.labelMd.copyWith(
                               color: AppColors.onSurface,
                             ),
                           ),
                           Text(
-                            'Answers are grounded in this meeting\'s on-device transcript.',
+                            _semanticSearch == null
+                                ? 'Answers are grounded in this meeting\'s '
+                                      'on-device transcript.'
+                                : _semanticSearch!
+                                ? 'EmbeddingGemma 2 vectors + lexical match, '
+                                      'all on-device. Answers cite minutes '
+                                      'like [23].'
+                                : 'Keyword match over this meeting\'s '
+                                      'transcript, fully on-device. Install '
+                                      'EmbeddingGemma (Models tab) for '
+                                      'semantic search.',
                             style: AppTypography.bodySm.copyWith(
                               color: AppColors.onSurfaceVariant,
                             ),

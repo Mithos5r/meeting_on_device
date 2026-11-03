@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../../ui/theme/theme.dart';
 import '../../../ui/components/components.dart';
+import '../../../core/ai/embedder_service.dart';
+import '../../../core/ai/retrieval_service.dart';
 import '../../../core/ai/stt_service.dart';
 import '../../../core/downloads/http_model_downloader.dart';
+import '../../../core/model/embedder_model_config.dart';
 import '../../../core/model/model_config.dart';
 import '../../../core/model/model_preferences.dart';
 import '../../../core/model/model_service.dart';
@@ -28,6 +31,7 @@ class _ModelsScreenState extends State<ModelsScreen> {
   bool _llmInstalled = false;
   bool _tinyOnDisk = false;
   bool _baseOnDisk = false;
+  bool _embedderInstalled = false;
   bool _checking = true;
 
   /// Label of the swap operation in flight; null = idle.
@@ -37,6 +41,7 @@ class _ModelsScreenState extends State<ModelsScreen> {
 
   bool get _sttBusy => _op == 'stt';
   bool get _llmBusy => _op == 'llm';
+  bool get _embedderBusy => _op == 'embedder';
   bool get _anyBusy => _op != null;
 
   @override
@@ -49,6 +54,7 @@ class _ModelsScreenState extends State<ModelsScreen> {
     final activeStt = await SttService.instance.installedModelFileName();
     final llm = ModelService.instance;
     final llmInstalled = await llm.isModelInstalled();
+    final embedderInstalled = await EmbedderService.instance.isInstalled();
     final dir = await appModelsDirectory();
     final tinyOnDisk = await isHealthyModelFile(
       File('${dir.path}/${kWhisperModel.legacyTinyFileName}'),
@@ -61,6 +67,7 @@ class _ModelsScreenState extends State<ModelsScreen> {
       _activeSttFile = activeStt;
       _llmFileName = llm.config.fileName;
       _llmInstalled = llmInstalled;
+      _embedderInstalled = embedderInstalled;
       _tinyOnDisk = tinyOnDisk;
       _baseOnDisk = baseOnDisk;
       _checking = false;
@@ -173,6 +180,106 @@ class _ModelsScreenState extends State<ModelsScreen> {
       await ModelPreferences.setLlmUrl(isDefault ? null : config.url);
     } catch (e) {
       if (mounted) setState(() => _error = 'Switch failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _op = null;
+          _progress = 0;
+        });
+      }
+      await _check();
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Embedder (optional, additive — powers semantic search in Ask AI).
+  // ---------------------------------------------------------------------
+
+  Future<void> _installEmbedder() async {
+    if (_anyBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Install EmbeddingGemma 2?'),
+        content: Text(
+          'A ${kEmbedderModel.sizeLabel} on-device embedding model that '
+          'upgrades Ask AI to semantic search (understanding paraphrases, '
+          'not just keywords). It coexists with the other models and only '
+          'uses memory while searching.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _op = 'embedder';
+      _progress = 0;
+      _error = null;
+    });
+    try {
+      await EmbedderService.instance.install(
+        onProgress: (p) {
+          if (mounted) setState(() => _progress = p);
+        },
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Install failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _op = null;
+          _progress = 0;
+        });
+      }
+      await _check();
+    }
+  }
+
+  Future<void> _uninstallEmbedder() async {
+    if (_anyBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove EmbeddingGemma 2?'),
+        content: const Text(
+          'Ask AI falls back to keyword search (still on-device, still '
+          'grounded in the transcript).',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _op = 'embedder';
+      _error = null;
+    });
+    try {
+      await EmbedderService.instance.uninstall();
+      // Semantic vectors cached for open chats are invalid without the
+      // embedder — drop them (lexical indexes rebuild instantly).
+      RetrievalService.instance.clearCache();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Remove failed: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -458,6 +565,10 @@ class _ModelsScreenState extends State<ModelsScreen> {
                 const SizedBox(height: AppSpacing.spaceMd),
                 _llmCustomCard(),
                 const SizedBox(height: AppSpacing.spaceLg),
+                _sectionLabel('SEARCH'),
+                const SizedBox(height: AppSpacing.spaceSm),
+                _embedderCard(),
+                const SizedBox(height: AppSpacing.spaceLg),
                 if (_error != null) ...[
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.paddingMd),
@@ -685,6 +796,29 @@ class _ModelsScreenState extends State<ModelsScreen> {
       subtitle: _llmFileName,
       size: 'HF file',
       status: _llmBusy ? _progressBox() : _activeChip(installed: _llmInstalled),
+    );
+  }
+
+  // ------------------------- embedder card -------------------------
+
+  /// Additive semantic-search embedder (Fase 8): installed or not, with
+  /// its own install/remove flow — it never replaces another model, so
+  /// there is no coexistence warning, just a download confirmation.
+  Widget _embedderCard() {
+    return _modelCard(
+      icon: Icons.manage_search,
+      iconBackgroundColor: AppColors.tertiaryFixed,
+      iconForegroundColor: AppColors.onTertiaryFixed,
+      title: 'EmbeddingGemma 2 (optional)',
+      subtitle: _embedderInstalled
+          ? 'Installed — Ask AI runs semantic + keyword search'
+          : 'Upgrades Ask AI to semantic search • additive',
+      size: kEmbedderModel.sizeLabel,
+      status: _embedderBusy
+          ? _progressBox()
+          : _embedderInstalled
+          ? _actionChip('Remove', _anyBusy ? null : _uninstallEmbedder)
+          : _actionChip('Install', _anyBusy ? null : _installEmbedder),
     );
   }
 

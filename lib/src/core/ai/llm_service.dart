@@ -74,7 +74,10 @@ $context
 Question: $question
 
 Answer concisely and accurately based only on the meeting context. Write the
-answer in the same language as the meeting context.
+answer in the same language as the meeting context. When a statement rests on
+a transcript excerpt tagged with a minute like [~23], cite that minute in
+square brackets at the end of the sentence, e.g. "The budget was approved
+[23]".
 ''';
 
     // Fresh session: self-contained prompt (context + question); a shared

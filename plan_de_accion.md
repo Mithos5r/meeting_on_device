@@ -16,11 +16,14 @@
 | 4 — Detalle (UX) | ✅ Completada (2026-11-02) |
 | 5 — Grabación en vivo | ✅ Completada y **verificada por el usuario** (waveform real + notas; 2 hotfixes de sensibilidad) |
 | 6 — Models a fondo | ✅ Completada + 2 rondas de hotfixes (2026-11-02) — swap STT tiny→base verificado por el usuario |
-| 7 — Settings: borrar todo | ✅ Completada (2026-11-02) |
+| 7 — Settings: borrar todo | ✅ Completada (2026-11-02) + hotfix del crash post-wipe |
+| 8 — RAG para Ask AI | ✅ Completada (2026-11-03) — pendiente de prueba por el usuario |
+| 9 — Análisis largo (map-reduce) | 🚧 En curso |
 
-**Todas las fases del plan implementadas.** Pendiente únicamente la
-re-verificación por el usuario de los hotfixes de la Fase 6 (contador,
-chat multi-turno) y de las fases 6–7 (custom models, borrar todo).
+**Fases 1–7 implementadas.** Decisiones de las fases 8–9 (con el usuario):
+retrieval **híbrido por fases** (BM25 siempre + embedder semántico opcional),
+map-reduce para el análisis de reuniones largas, y citas de minuto **entre
+corchetes** `[23]` en las respuestas del chat.
 
 ---
 
@@ -360,6 +363,75 @@ probar por el usuario.)*
   en vez de invalidar el provider a mitad de flujo.
 
 ---
+
+## FASE 8 — RAG para Ask AI (retrieval híbrido) — ✅ Completada (2026-11-03)
+
+**Por qué**: Gemma E2B tiene 2048 tokens de contexto — en reuniones largas
+el Q&A solo veía "el principio" y no encontraba nada del minuto 40.
+**Decisión**: retrieval híbrido por fases — BM25 para todos (cero
+descargas) + embedder semántico opcional (157 MB) para quien lo instale.
+Respuestas con minuto entre corchetes `[23]`.
+
+### 8.1 `TranscriptIndex` (BM25, Dart puro)
+- Chunkización por frases (~50 palabras, solape 1 frase); cada chunk
+  conoce su posición proporcional → **minuto aproximado** contra la
+  duración real del audio.
+- Scoring BM25 (ES/EN, stopwords mínimas); ranking top-K.
+- Evidencia de API: `flutter_edge_ai` 2.5.5 trae runtime completo de
+  embedders (`installEmbedder().modelFromFile()`, `getActiveEmbedder()`,
+  `embed(EmbeddingInput.text(...), taskType:)`, `uninstallEmbedder()`),
+  con `TaskType.retrievalQuery/retrievalDocument` — los prefijos oficiales
+  de embeddinggemma-2.
+
+### 8.2 `EmbedderService` (EmbeddingGemma 2, opcional)
+- Modelo: `litert-community/embeddinggemma-2-text-270m-litert-lm`
+  (`.litertlm`, 164.626.432 B ≈ 157 MB, público, un solo archivo — mismo
+  formato que el LLM → misma infra de descarga/health-check/`fromFile`).
+- **Aditivo**: convive con STT/LLM; install/uninstall propios (no swap).
+- Carga por uso y cierre (como el STT — sin RAM permanente). Nota técnica:
+  el paquete documenta que el delegate GPU int4 puede dar vectores-zero →
+  validar y forzar CPU si ocurre.
+
+### 8.3 Retrieval híbrido + prompt Q&A v2
+- Con embedder: coseno + BM25 fusionados (reciprocal rank fusion); sin
+  embedder: BM25 solo. Índices cacheados en memoria por reunión/sesión
+  (el semántico se calcula perezoso en el primer Q&A).
+- Contexto del chat: summary + key points + action items + **top-K chunks
+  relevantes a ESA pregunta** con tag de minuto `[~23]`; clamp de
+  seguridad intacto.
+- El prompt exige citar minutos entre corchetes en las respuestas; el
+  callout "Local Vector Search" del chat pasa de decorativo a real
+  (Semantic vs Lexical).
+
+### 8.4 Models: sección SEARCH
+- Tarjeta EmbeddingGemma 2 (157 MB) con install/uninstall (descarga con
+  confirmación; no hay convivencia de modelos del mismo tipo — es aditivo).
+
+### 8.5 Ritual: format/analyze/builds/commit + docs. — ✅
+
+**Notas de implementación (2026-11-03)**: BM25 validado con transcript
+sintético (preguntas temáticas caen en el minuto correcto; off-topic → 0 →
+fallback). El test destapó un fix de diseño: la capa semántica corre
+**aunque el ranking léxico esté vacío** — una pregunta paráfraseada o
+cross-language no comparte keywords con el transcript, que es exactamente
+lo que el search semántico resuelve (el primer corte hacía early-return y
+nunca llegaba al embedder).
+
+**Criterios de aceptación Fase 8**: preguntar por algo dicho en el minuto
+40 de una reunión larga y que el chat lo encuentre y cite `[~40]`; sin
+embedder instalado el Q&A también mejora (léxico). *(Pendiente de probar
+por el usuario.)*
+
+## FASE 9 — Análisis de reuniones largas (map-reduce) — Pendiente
+
+- Hoy el análisis solo ve los primeros ~5 min (clamp de 4000 chars).
+- Fix: transcript largo → **tramos de ~4000 chars** (cortes en límite de
+  frase, solape) → resumen parcial por tramo (bullet points cortos, mismo
+  idioma) → **fusión final** de todos los parciales en el JSON completo.
+- Cada llamada cabe en 2048 tokens; transcritos cortos siguen con el
+  análisis directo (sin cambio). freshChat por llamada (ya existe).
+- Límite documentado: con ~12 tramos (≈1 h) la fusión va justa — bullets
+  breves + clamp de seguridad; compresión jerárquica como mejora futura.
 
 ## Orden de ejecución
 

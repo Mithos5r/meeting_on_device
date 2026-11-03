@@ -457,6 +457,42 @@ Fixes:
   await loadMeetings() (state empty BEFORE navigating) instead of
   invalidating the provider mid-flow
 
+## Update - Fase 8: RAG for Ask AI — hybrid retrieval (2026-11-03)
+Why: Gemma E2B's 2048-token window meant long-meeting Q&A only saw the
+transcript's opening — nothing from minute 40 was ever findable. Verified
+first: flutter_edge_ai 2.5.5 ships a full embedder runtime
+(installEmbedder().modelFromFile(), getActiveEmbedder(), embed(
+EmbeddingInput.text(), taskType: retrievalQuery/retrievalDocument — the
+official embeddinggemma-2 prefixes —, uninstallEmbedder()), and
+litert-community/embeddinggemma-2-text-270m-litert-lm is a PUBLIC single
+.litertlm file (164,626,432 B ≈ 157 MB) that rides the existing download/
+health-check/fromFile infrastructure.
+Built:
+- TranscriptIndex (core/ai, pure Dart BM25): sentence-group chunks (~50
+  words, 1-sentence overlap), ES/EN stopwords, BM25 scoring; each chunk
+  knows its proportional minute (scaled to the REAL audio duration).
+  Validated with a synthetic transcript: topical questions land on the
+  right minutes, off-topic scores zero (falls back).
+- EmbedderService (core/ai): additive install/uninstall (no swap — it
+  coexists with STT/LLM), same self-heal pattern; loads per use and
+  closes after embedding (no permanent RAM).
+- RetrievalService (core/ai): hybrid ranking — cosine + BM25 fused with
+  reciprocal rank fusion; per-meeting session cache (semantic vectors
+  lazily on first question). Design fix found by testing: the semantic
+  layer runs EVEN WHEN the lexical ranking is empty — a paraphrased or
+  cross-language question shares no keyword with the transcript, exactly
+  what semantic search solves (the first cut early-returned and never
+  reached the embedder).
+- Q&A context: summary + key points + action items + the 5 chunks
+  RELEVANT TO THIS QUESTION, each tagged [~23]; the prompt demands minute
+  citations in square brackets ("The budget was approved [23]"). The
+  clamp stays as the last line of defense.
+- Models screen: new SEARCH section with the EmbeddingGemma 2 card
+  (install/remove with its own confirmations — additive, no coexistence
+  warning).
+- Chat callout is now REAL: "Semantic Search Active" vs "Lexical Search
+  Active" (with a hint to install the embedder).
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence
