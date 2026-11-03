@@ -41,6 +41,13 @@ class RetrievalService {
     required List<String> actionItems,
   }) async {
     final buffer = StringBuffer();
+    if (durationMs > 0) {
+      // Grounds the minute tags: the model knows the valid range (a [~4]
+      // tag means 4 minutes into a 7-minute meeting) and stops inventing
+      // out-of-range citations.
+      final minutes = (durationMs / 60000).round();
+      buffer.writeln('The meeting lasted about $minutes minutes.');
+    }
     if (summary.isNotEmpty) {
       buffer.writeln('Summary: $summary');
     }

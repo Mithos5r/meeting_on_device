@@ -82,6 +82,8 @@ You are a meeting-minutes assistant. Reply with ONLY a valid JSON object — no 
 
 Write the title, summary, keyPoints, actionItems, speaker names and roles in the SAME LANGUAGE as the $bodyLabel (only the JSON keys stay in English).
 
+Cover the WHOLE $bodyLabel: the title, summary and keyPoints must reflect the beginning, the middle AND the end — do not focus only on the opening.
+
 $bodyLabel:
 $body
 ''';
@@ -166,11 +168,18 @@ $context
 
 Question: $question
 
-Answer concisely and accurately based only on the meeting context. Write the
-answer in the same language as the meeting context. When a statement rests on
-a transcript excerpt tagged with a minute like [~23], cite that minute in
-square brackets at the end of the sentence, e.g. "The budget was approved
-[23]".
+Answer rules:
+- Write the answer in the SAME LANGUAGE as the question.
+- Give a complete answer in 2-4 sentences: the direct answer first, then
+  relevant context from the excerpts (who said it, why it matters, any
+  numbers) when available.
+- Some transcript excerpts are tagged with the minute they were spoken,
+  like [~12]. When a sentence rests on a tagged excerpt, copy that tag
+  exactly to the end of the sentence.
+- Square brackets are ONLY for these minute tags, and only for tags that
+  appear in the excerpts above. Never put words, labels or headings in
+  square brackets. Never invent minute numbers. If no tag matches, write
+  the sentence without any brackets.
 ''';
 
     // Fresh session: self-contained prompt (context + question); a shared

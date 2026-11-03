@@ -510,6 +510,75 @@ Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
 improvement in plan_de_accion.md.
 
+## Update - Transcript quality: language forcing + hallucination cleaner + Ask AI v3 (2026-11-03)
+User report on a 7-minute recording: Key Takeaways/title only reflected the
+first topic, and Ask AI cited nonsense brackets ([~23], [key points],
+[Action items]) with terse answers. Data-driven diagnosis from the meeting
+JSON (simulator container): transcript 3,439 chars / 565 words for 7:15 min,
+force-decoded AS ENGLISH with "(speaking in foreign language)" markers and a
+tail of "the appropriate medication" x10 + "[ Silence ]" + "(footsteps)".
+Three real problems, none of them the map-reduce (3,439 < 4,000 threshold —
+F9 never even ran):
+
+1. ROOT CAUSE — language forcing: MeetingSession.language is 'auto' by
+   default, and _normalizeLanguage mapped 'auto' -> null, and the
+   recognizer's BARE default transcribes into ENGLISH (flutter_edge_ai
+   documented; empirically confirmed by the foreign-language markers).
+   Spanish speech decoded with the English tokenizer = phonetic garble; the
+   LLM could only extract semi-parseable material from the opening (clearer
+   audio) -> title/keyPoints about the first topic only. The summary DID
+   mention later topics (metabolism) — proof the pipeline saw the whole
+   transcript; the INPUT was illegible, not truncated.
+   Fix: 'auto' now resolves to the DEVICE language (Platform.localeName
+   primary subtag); getActiveStt wrapped in try-on-ArgumentError falling
+   back to the bare default for locales Whisper does not support. The
+   'auto' picker entry is relabeled "Auto — device language" (the old
+   label already warned "English output (Whisper default)" — the pill
+   existed on the record screen all along, but the default betrayed the
+   user).
+
+2. Whisper hallucination cleaner (new core/ai/transcript_cleaner.dart):
+   strips non-speech tags ([ Silence ], [Music], [BLANK_AUDIO],
+   (footsteps), (speaking in foreign language), …) and collapses exact
+   consecutive duplicate runs (sentences and comma fragments; runs of 3+
+   collapse to their LAST copy — it carries the punctuation; runs of 2
+   stay, protecting legitimate emphasis like "sí, sí"). Also strips a
+   dangling function word at the very end ("…medication, the"). Wired in
+   transcribeAudio right after the merge, BEFORE persistence — analysis,
+   RAG chunks and chat all consume the cleaned text. Validated standalone
+   against the user's REAL transcript as fixture: 3,439 -> 2,387 chars
+   (1,052 junk removed, 30%), tags 0, medication loop 23 -> 2; 5/5
+   synthetic regression cases (incl. protected double-repeats).
+
+3. Ask AI v3 (answerQuestion): answers in the QUESTION's language (was the
+   context's language — user decision); complete 2-4 sentence answers
+   (direct answer + who/why/numbers from the excerpts) instead of
+   "answer concisely"; citation rules rewritten — the old prompt used
+   "[~23]" as a literal example and the model parroted the number
+   (impossible minute 23 in a 7-minute meeting); now: copy the tag exactly
+   from the excerpt, brackets ONLY for minute tags that appear in the
+   excerpts, never words/labels/headings, never invent numbers, no match
+   -> no brackets. buildContext now opens with "The meeting lasted about
+   N minutes." so the model knows the valid minute range.
+
+4. Analysis primacy guard (_analysisPrompt, direct + map-reduce fusion):
+   "Cover the WHOLE meeting: the title, summary and keyPoints must
+   reflect the beginning, the middle AND the end — do not focus only on
+   the opening." Small models bias toward the opening even with clean
+   input; belt and suspenders on top of the legible-transcript fix.
+
+5. Settings selector: new "Transcription language" row opens the same
+   picker model (kWhisperLanguages) as the record screen and persists the
+   SAME preference (key promoted to shared
+   whisper_languages.kRecordingLanguagePrefKey). Settings sets the
+   default; the record-screen pill remains a per-recording override. The
+   wipe dialog already listed the language among wiped preferences.
+
+KNOWN LIMIT: already-recorded meetings keep their garbled transcripts — no
+retroactive re-transcription (future feature if wanted).
+NOTE: with a clean Spanish transcript, 7 min ≈ 5,500+ chars > 4,000 — the
+F9 map-reduce will now actually run on the user's re-test.
+
 ## Update - Hotfix: recording timer showed "00:06:410" (2026-11-03)
 User report: during the first recording the timer read 00:06:410 and the
 last segment kept growing second by second without making sense. Root

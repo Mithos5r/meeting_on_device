@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../ui/theme/theme.dart';
+import '../../../core/model/whisper_languages.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/storage/app_reset.dart';
 import '../../meeting/providers/meeting_provider.dart';
@@ -20,6 +22,81 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _wiping = false;
+
+  /// Default transcription language for NEW recordings. Shares the exact
+  /// preference (and picker model) with the record screen — the record
+  /// screen's pill overrides per recording, this sets the default.
+  WhisperLanguage _language = kWhisperLanguages.first;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLanguage();
+  }
+
+  Future<void> _loadLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    final code = prefs.getString(kRecordingLanguagePrefKey);
+    if (code != null && mounted) {
+      setState(() => _language = whisperLanguageFor(code));
+    }
+  }
+
+  Future<void> _saveLanguage(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kRecordingLanguagePrefKey, code);
+  }
+
+  Future<void> _pickLanguage() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+              child: Text(
+                'Transcription language',
+                style: AppTypography.headlineSm.copyWith(
+                  color: AppColors.onSurface,
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                'Used when transcribing new recordings. Auto uses the '
+                "device's language.",
+                style: AppTypography.bodySm,
+              ),
+            ),
+            for (final language in kWhisperLanguages)
+              ListTile(
+                title: Text(language.label),
+                leading: Icon(
+                  language.code == _language.code
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: AppColors.primary,
+                ),
+                onTap: () {
+                  setState(() => _language = language);
+                  _saveLanguage(language.code);
+                  Navigator.pop(sheetContext);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmAndWipe() async {
     if (_wiping) return;
@@ -110,6 +187,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 'AI models. Everything after that is air-gapped.',
           ),
           const SizedBox(height: AppSpacing.spaceMd),
+          _languageSection(),
+          const SizedBox(height: AppSpacing.spaceMd),
           _section(
             icon: Icons.info_outline,
             iconColor: AppColors.primary,
@@ -119,6 +198,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: AppSpacing.spaceLg),
           _dangerSection(),
         ],
+      ),
+    );
+  }
+
+  /// Transcription language: tappable section that opens the picker sheet.
+  /// Shares the preference with the record screen — Settings sets the
+  /// default, the record-screen pill overrides per recording.
+  Widget _languageSection() {
+    return GestureDetector(
+      onTap: _pickLanguage,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.paddingMd),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLowest,
+          borderRadius: AppRounded.borderRadiusXl,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.record_voice_over,
+              size: 20,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: AppSpacing.spaceMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Transcription language',
+                    style: AppTypography.labelLg.copyWith(
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_language.label} • default for new recordings',
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
   }

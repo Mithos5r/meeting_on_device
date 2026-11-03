@@ -1,8 +1,10 @@
-/// Selectable Whisper output languages for the recording screen.
+/// Selectable Whisper output languages for the recording screen and the
+/// Settings selector (same preference, same key).
 ///
-/// 'auto' is NOT detection: Whisper's default transcribes into English, so
-/// the pill and picker label it honestly. Manual codes are bare lowercase
-/// Whisper codes.
+/// 'auto' is NOT detection: Whisper's bare default transcribes into English
+/// (empirically confirmed — Spanish speech came back as garbled English with
+/// "(speaking in foreign language)" markers). The app resolves 'auto' to the
+/// DEVICE language instead, and the picker labels it honestly.
 class WhisperLanguage {
   /// Whisper code ('auto' or 'en', 'es', …).
   final String code;
@@ -20,11 +22,16 @@ class WhisperLanguage {
   });
 }
 
+/// SharedPreferences key for the transcription language choice — the
+/// recording screen picker and the Settings selector share it: Settings
+/// sets the default, the record-screen pill overrides per recording.
+const kRecordingLanguagePrefKey = 'recording_language';
+
 const kWhisperLanguages = [
   WhisperLanguage(
     code: 'auto',
-    label: 'Auto — English output (Whisper default)',
-    shortLabel: 'EN (Whisper Auto)',
+    label: 'Auto — device language',
+    shortLabel: 'Auto',
   ),
   WhisperLanguage(code: 'en', label: 'English', shortLabel: 'EN'),
   WhisperLanguage(code: 'es', label: 'Español', shortLabel: 'ES'),

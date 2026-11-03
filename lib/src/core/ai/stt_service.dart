@@ -8,6 +8,7 @@ import '../audio/wav_utils.dart';
 import '../downloads/http_model_downloader.dart';
 import '../downloads/stall_guard.dart';
 import '../model/whisper_model_config.dart';
+import 'transcript_cleaner.dart';
 
 /// Speech-to-text with the local Whisper model (flutter_edge_ai_speech).
 ///
@@ -272,10 +273,18 @@ class SttService {
     // 3. Make sure the model is installed and active (idempotent), then
     //    transcribe every chunk.
     await install();
-    final effectiveLanguage = _normalizeLanguage(language);
-    final recognizer = await FlutterEdgeAi.getActiveStt(
-      language: effectiveLanguage,
-    );
+    var effectiveLanguage = _normalizeLanguage(language);
+    SpeechRecognizer recognizer;
+    try {
+      recognizer = await FlutterEdgeAi.getActiveStt(
+        language: effectiveLanguage,
+      );
+    } on ArgumentError {
+      // Device locale is not a Whisper language token — fall back to the
+      // recognizer's bare default.
+      effectiveLanguage = null;
+      recognizer = await FlutterEdgeAi.getActiveStt();
+    }
 
     final transcripts = <String>[];
     try {
@@ -292,17 +301,33 @@ class SttService {
       await recognizer.close();
     }
 
-    // 4. Merge, dropping the duplicated 5 s overlap between neighbors.
-    return _mergeTranscripts(transcripts);
+    // 4. Merge, dropping the duplicated 5 s overlap between neighbors, then
+    //    clean Whisper's hallucination artifacts (non-speech tags, repetition
+    //    loops) BEFORE the transcript is persisted — the analysis, the RAG
+    //    chunks and the chat all consume the cleaned text.
+    return TranscriptCleaner.clean(_mergeTranscripts(transcripts));
   }
 
-  /// Whisper codes are bare and lowercase ('en', 'de', …). 'auto' is not one
-  /// — map it to null so the recognizer default ('en') applies. A malformed
-  /// code is passed through: `getActiveStt` throws the informative
-  /// ArgumentError.
+  /// Whisper codes are bare and lowercase ('en', 'de', …). 'auto' is NOT
+  /// Whisper auto-detection — the bare default transcribes into English
+  /// (empirically confirmed: Spanish speech force-decoded as garbled English
+  /// plus "(speaking in foreign language)" markers) — so it resolves to the
+  /// DEVICE language instead. A malformed code is passed through:
+  /// `getActiveStt` throws the informative ArgumentError, and the caller
+  /// falls back to the bare default.
   String? _normalizeLanguage(String language) {
-    if (language.isEmpty || language.toLowerCase() == 'auto') return null;
+    if (language.isEmpty || language.toLowerCase() == 'auto') {
+      return _deviceLanguage();
+    }
     return language.toLowerCase();
+  }
+
+  /// Primary subtag of the device locale ('es_ES' → 'es'), or null when it
+  /// does not look like a 2-letter language code.
+  String? _deviceLanguage() {
+    final locale = Platform.localeName;
+    final primary = locale.split('_').first.split('-').first.trim();
+    return primary.length == 2 ? primary.toLowerCase() : null;
   }
 
   /// Join chunk transcripts while removing the duplicated overlap.

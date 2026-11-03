@@ -16,8 +16,6 @@ import '../../../core/permissions/permission_service.dart';
 import '../providers/meeting_provider.dart';
 import '../models/meeting_session.dart';
 
-const _kLanguagePrefKey = 'recording_language';
-
 class RecordingScreen extends ConsumerStatefulWidget {
   const RecordingScreen({super.key});
 
@@ -88,7 +86,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
 
   Future<void> _loadSavedLanguage() async {
     final prefs = await SharedPreferences.getInstance();
-    final code = prefs.getString(_kLanguagePrefKey);
+    final code = prefs.getString(kRecordingLanguagePrefKey);
     if (code != null && mounted) {
       setState(() => _language = whisperLanguageFor(code));
     }
@@ -96,7 +94,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
 
   Future<void> _saveLanguage(String code) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kLanguagePrefKey, code);
+    await prefs.setString(kRecordingLanguagePrefKey, code);
   }
 
   Future<void> _startRecording() async {
