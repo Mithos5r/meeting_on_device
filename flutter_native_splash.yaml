@@ -1,0 +1,22 @@
+# Splash screens via flutter_native_splash (dart run flutter_native_splash:create).
+#
+# Background #FAF8FF = AppColors.surface — identical to the app's first
+# screen, so the splash-to-app transition is invisible (no color flash).
+# No dark variants: the app is light-theme only.
+#
+# image is sized for 4x pixel density: 512px renders at ~128 logical points.
+# iOS note: LaunchScreen is aggressively cached — a full uninstall/reinstall
+# (simulator reboot if needed) is required to see splash changes.
+flutter_native_splash:
+  # The app cannot run on web (dart:io downloads, native model runtimes) —
+  # no web splash assets are generated.
+  web: false
+  color: "#FAF8FF"
+  image: "assets/icon/splash_icon_512.png"
+  android_12:
+    color: "#FAF8FF"
+    # With icon_background_color the icon must be 960x960 with content inside
+    # a 640px circle (hard circular mask) — android12_icon_960.png is
+    # calibrated to exactly that.
+    image: "assets/icon/android12_icon_960.png"
+    icon_background_color: "#004AC6"

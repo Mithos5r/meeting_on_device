@@ -1,0 +1,20 @@
+# App icons via flutter_launcher_icons (dart run flutter_launcher_icons).
+#
+# - iOS: full-bleed flattened art (RGB, no alpha) — the OS applies the mask.
+# - macOS: the OS does NOT mask — macos_icon_1024.png carries its own rounded
+#   body (824px, radius 186) over a transparent margin, per Apple's template.
+# - Android: adaptive icon = gradient background + glyph foreground (scaled so
+#   its farthest opaque pixel stays inside the guaranteed 66dp circle), and
+#   the same glyph as the Android 13+ themed/monochrome icon.
+flutter_launcher_icons:
+  image_path: "assets/icon/icon_flat_1024.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  macos:
+    generate: true
+    image_path: "assets/icon/macos_icon_1024.png"
+  adaptive_icon_background: "assets/icon/adaptive_bg_1024.png"
+  adaptive_icon_foreground: "assets/icon/adaptive_fg_1024.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: "assets/icon/adaptive_fg_1024.png"

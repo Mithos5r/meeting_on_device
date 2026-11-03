@@ -510,6 +510,50 @@ Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
 improvement in plan_de_accion.md.
 
+## Update - App icon + splash screen (2026-11-03)
+Icon art: generated with Gemini from the "Escudo + micro" prompt — a white
+shield with the Intelligence Lilac accent. Technical review showed Gemini
+returned ONLY the glyph (75% of pixels fully transparent, no background at
+all — unusable for iOS, which rejects alpha and composites on black). The
+glyph itself was sound, so the pipeline flattens it onto the brand gradient
+(#004AC6 → #2563EB) instead of regenerating.
+
+Assets (generated with a Pillow script, geometry self-calibrated by measuring
+the glyph's farthest OPAQUE pixel — a shield's corners reach beyond its
+mid-edges, bbox alone lies):
+- icon_flat_1024.png: full-bleed RGB (iOS icon, App Store-safe)
+- adaptive_fg_1024.png: glyph scaled to stay inside Android's guaranteed
+  66dp circle (max opaque radius 307 ≤ 313px) + same art as the Android 13+
+  themed/monochrome icon; adaptive_icon_foreground_inset: 0 (own geometry)
+- adaptive_bg_1024.png: the gradient (image, not color)
+- android12_icon_960.png: 960px with content inside the 640px circle
+  (flutter_native_splash requires 960/640 when icon_background_color is set —
+  NOT the 1152/768 no-background case)
+- splash_icon_512.png: 4x density (renders at ~128pt), iOS-rounded corners
+- macos_icon_1024.png: macOS does NOT mask icons — 824px rounded body
+  (radius 186) over a transparent margin, per Apple's template
+
+Splash: color #FAF8FF (AppColors.surface — invisible transition to the app's
+first screen), icon-only (no branding text), no dark variants (app is
+light-only). web: false — the app cannot run on web (dart:io downloads).
+
+BUG FOUND & FIXED — AndroidManifest.xml was INVALID XML: the
+<uses-permission> lines (RECORD_AUDIO, INTERNET, storage) sat AFTER
+</manifest> (outside the root element). Never caught because the project
+only builds iOS/macOS; it broke flutter_native_splash's XML parsing and
+would have broken any future `flutter build apk`. Moved inside <manifest>.
+
+Notes:
+- flutter_native_splash's `remove` command does NOT restore the Flutter
+  template (writes its own defaults); clean re-do = git checkout the
+  touched files + rm its generated folders, then create once.
+- The tool rewrites Info.plist wholesale (reindented) — the big diff is
+  cosmetic; it only adds UIStatusBarHidden.
+- iOS caches LaunchScreen aggressively: full uninstall + reinstall (sim
+  reboot if needed) to SEE splash changes.
+- Android adaptive/12 assets are generated but remain visually unverified
+  (no Android build/test flow in this project).
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

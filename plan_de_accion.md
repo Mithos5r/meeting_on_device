@@ -458,6 +458,11 @@ tocan el modelo de datos). Cada fase = commits atómicos siguiendo WORKING.md:
 - Reportar upstream: background_downloader #529 + taskIds deterministas; y el
   bug del SDK de Dart (Accept-Encoding/Range de usuario no reenviados en
   redirects).
-- App icons y splash screen.
+- ~~App icons y splash screen.~~ ✅ Completado (2026-11-03): icono (escudo +
+  micro de Gemini) aplanado sobre degradado `#004AC6→#2563EB`, splash
+  `#FAF8FF` (icon-only, 4x), macOS con esquinas propias, Android adaptive
+  calibrado al círculo 66dp + themed icon. Via `flutter_launcher_icons` +
+  `flutter_native_splash` (ver WORKING.md — incl. fix del AndroidManifest
+  inválido que esto destapó). Pendiente: verificación visual del usuario.
 - Research: whisper base int8 (~74 MB) en otros repos HF; evaluar más LLMs.
 - Tilde duplicada: pendiente verificar si es solo artefacto del simulador.
