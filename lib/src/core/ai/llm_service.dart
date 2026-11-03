@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import '../model/model_service.dart';
 
@@ -14,6 +15,12 @@ class LlmService {
   /// analyzed/Q&A'd over their opening (the full transcript is still saved
   /// and searchable). Bigger contexts arrive with custom models (Fase 6).
   static const int _kAnalysisTranscriptChars = 4000;
+
+  /// Budget for the map-reduce FUSION input (the partial summaries): with
+  /// ~12 sections (≈1 h of speech) at 3-5 bullets each it fits; longer
+  /// meetings clamp the tail (hierarchical compression is a future
+  /// improvement).
+  static const int _kFusionSummaryChars = 3000;
   static const int _kQaContextChars = 3500;
 
   final ModelService _modelService = ModelService.instance;
@@ -22,6 +29,13 @@ class LlmService {
   /// speaker roles / speaker segments. The model is prompted for strict
   /// JSON; [MeetingAnalysisParser] tolerates fences, prose around the JSON,
   /// shape drift and truncated output.
+  ///
+  /// Long meetings use **map-reduce**: the transcript is split into
+  /// sentence-boundary sections, each section gets a short partial summary
+  /// (every call fits the 2048-token window), and the final analysis is
+  /// produced from the partials — the whole meeting is analyzed instead of
+  /// just its opening. Short transcripts (≤ [_kAnalysisTranscriptChars])
+  /// go through the direct single call, unchanged.
   Future<MeetingAnalysis> analyzeMeeting(String transcript) async {
     if (transcript.trim().isEmpty) {
       return MeetingAnalysis.empty();
@@ -31,19 +45,51 @@ class LlmService {
       throw Exception('LLM model not loaded');
     }
 
-    final excerpt = _clampFromStart(transcript, _kAnalysisTranscriptChars);
-    final prompt =
-        '''
+    final trimmed = transcript.trim();
+    if (trimmed.length <= _kAnalysisTranscriptChars) {
+      return _runAnalysis(_analysisPrompt('Transcript', trimmed));
+    }
+
+    // --- Map: one partial summary per section. ---
+    final sections = _splitIntoSections(trimmed, _kAnalysisTranscriptChars);
+    final partials = <String>[];
+    for (final section in sections) {
+      partials.add(await _summarizeSection(section));
+    }
+
+    // --- Reduce: the structured analysis over the partial summaries. ---
+    final fused = partials
+        .asMap()
+        .entries
+        .map((entry) => 'Section ${entry.key + 1}:\n${entry.value}')
+        .join('\n\n');
+    return _runAnalysis(
+      _analysisPrompt(
+        'Meeting section summaries (chronological)',
+        _clampFromStart(fused, _kFusionSummaryChars),
+      ),
+    );
+  }
+
+  /// The structured-analysis prompt: [bodyLabel] names what [body] holds
+  /// (a transcript, or the map-reduce section summaries) and drives the
+  /// output language.
+  String _analysisPrompt(String bodyLabel, String body) {
+    return '''
 You are a meeting-minutes assistant. Reply with ONLY a valid JSON object — no markdown fences, no extra text — exactly this shape:
 
 {"title": "short meeting title (3-6 words)", "summary": "2-3 sentence executive summary", "keyPoints": ["short takeaway", "..."], "actionItems": ["Assignee: task (if none mentioned, just the task)", "..."], "speakers": [{"name": "Speaker 1", "role": "their role in the conversation"}], "speakerSegments": [{"speaker": "Speaker 1", "text": "what they said"}]}
 
-Write the title, summary, keyPoints, actionItems, speaker names and roles in the SAME LANGUAGE as the transcript (only the JSON keys stay in English).
+Write the title, summary, keyPoints, actionItems, speaker names and roles in the SAME LANGUAGE as the $bodyLabel (only the JSON keys stay in English).
 
-Transcript:
-$excerpt
+$bodyLabel:
+$body
 ''';
+  }
 
+  /// Runs [prompt] in a fresh chat session and parses the structured
+  /// analysis out of the response.
+  Future<MeetingAnalysis> _runAnalysis(String prompt) async {
     // Fresh session: the prompt is self-contained, and accumulated
     // history would overflow the 2048-token window.
     final chat = await _modelService.freshChat();
@@ -53,6 +99,53 @@ $excerpt
     }
 
     return MeetingAnalysisParser.parse(response.toString());
+  }
+
+  /// One map step: a compact partial summary of a transcript section.
+  Future<String> _summarizeSection(String section) async {
+    final chat = await _modelService.freshChat();
+    final prompt =
+        '''
+Summarize this meeting excerpt in 3-5 short bullet points (max 15 words each): decisions, action items with owners, key facts and numbers, and who argued what. Write in the excerpt's language. No preamble — just the bullets.
+
+Excerpt:
+$section
+''';
+    final response = StringBuffer();
+    await for (final token in _modelService.sendMessageStream(chat, prompt)) {
+      response.write(token);
+    }
+    final summary = response.toString().trim();
+    return summary.isEmpty ? '(no content)' : summary;
+  }
+
+  /// Splits [transcript] into sections of at most [budget] characters,
+  /// cutting at sentence boundaries (never mid-sentence unless a single
+  /// sentence exceeds the budget).
+  static List<String> _splitIntoSections(String transcript, int budget) {
+    final sections = <String>[];
+    var start = 0;
+    while (start < transcript.length) {
+      var end = math.min(start + budget, transcript.length);
+      if (end < transcript.length) {
+        // Look back to the nearest sentence end within the last 20% of
+        // the section, so cuts land between sentences.
+        final windowStart = start + (budget * 0.8).floor();
+        var cut = -1;
+        for (var i = end - 1; i >= windowStart; i--) {
+          final char = transcript[i];
+          if (char == '.' || char == '!' || char == '?' || char == '…') {
+            cut = i + 1;
+            break;
+          }
+        }
+        if (cut > start) end = cut;
+      }
+      final section = transcript.substring(start, end).trim();
+      if (section.isNotEmpty) sections.add(section);
+      start = end;
+    }
+    return sections;
   }
 
   /// Answer a free-form question about a meeting, grounded in its transcript.

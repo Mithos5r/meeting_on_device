@@ -18,12 +18,12 @@
 | 6 — Models a fondo | ✅ Completada + 2 rondas de hotfixes (2026-11-02) — swap STT tiny→base verificado por el usuario |
 | 7 — Settings: borrar todo | ✅ Completada (2026-11-02) + hotfix del crash post-wipe |
 | 8 — RAG para Ask AI | ✅ Completada (2026-11-03) — pendiente de prueba por el usuario |
-| 9 — Análisis largo (map-reduce) | 🚧 En curso |
+| 9 — Análisis largo (map-reduce) | ✅ Completada (2026-11-03) — pendiente de prueba por el usuario |
 
-**Fases 1–7 implementadas.** Decisiones de las fases 8–9 (con el usuario):
-retrieval **híbrido por fases** (BM25 siempre + embedder semántico opcional),
-map-reduce para el análisis de reuniones largas, y citas de minuto **entre
-corchetes** `[23]` en las respuestas del chat.
+**Fases 1–9 implementadas.** Las decisiones de las fases 8–9 quedaron
+ejecutadas: retrieval híbrido (BM25 siempre + EmbeddingGemma opcional),
+map-reduce para el análisis largo, y citas de minuto entre corchetes
+`[23]` en el chat.
 
 ---
 
@@ -422,7 +422,7 @@ nunca llegaba al embedder).
 embedder instalado el Q&A también mejora (léxico). *(Pendiente de probar
 por el usuario.)*
 
-## FASE 9 — Análisis de reuniones largas (map-reduce) — Pendiente
+## FASE 9 — Análisis de reuniones largas (map-reduce) — ✅ Completada (2026-11-03)
 
 - Hoy el análisis solo ve los primeros ~5 min (clamp de 4000 chars).
 - Fix: transcript largo → **tramos de ~4000 chars** (cortes en límite de
@@ -432,6 +432,11 @@ por el usuario.)*
   análisis directo (sin cambio). freshChat por llamada (ya existe).
 - Límite documentado: con ~12 tramos (≈1 h) la fusión va justa — bullets
   breves + clamp de seguridad; compresión jerárquica como mejora futura.
+
+**Criterios de aceptación Fase 9**: una reunión de >10 min produce un
+análisis que refleja TODA la reunión (título/resumen/action items de
+cualquier tramo), no solo su inicio. *(Pendiente de probar por el
+usuario.)*
 
 ## Orden de ejecución
 

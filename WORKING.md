@@ -493,6 +493,23 @@ Built:
 - Chat callout is now REAL: "Semantic Search Active" vs "Lexical Search
   Active" (with a hint to install the embedder).
 
+## Update - Fase 9: map-reduce analysis for long meetings (2026-11-03)
+The analysis used to see only the transcript's opening (4000-char clamp) —
+a 30-minute meeting was analyzed from its first ~5 minutes. Now
+analyzeMeeting() map-reduces when the transcript exceeds the budget:
+- sections split at sentence boundaries (~4000 chars each, cut looking
+  back to the nearest sentence end within the last 20% of a section)
+- MAP: one fresh-chat call per section — "3-5 short bullets: decisions,
+  action items with owners, key facts and numbers, who argued what", in
+  the excerpt's language (every call fits the 2048-token window)
+- REDUCE: the original structured-analysis prompt over the section
+  summaries (chronological, clamped to 3000 chars) — the whole meeting
+  gets title/summary/keyPoints/actionItems/speakers
+Short transcripts (≤ budget) keep the direct single call, unchanged.
+Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
+meetings clamp the tail — hierarchical compression noted as a future
+improvement in plan_de_accion.md.
+
 ## Update - Phase 7 (2026-10-28)
 Implemented core functionality:
 - MeetingStorage for local persistence

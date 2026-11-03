@@ -101,7 +101,7 @@ class RetrievalService {
         final queryVectors = await EmbedderService.instance.embedAll([
           question,
         ], taskType: TaskType.retrievalQuery);
-        if (vectors != null && vectors.isNotEmpty && queryVectors.isNotEmpty) {g
+        if (vectors != null && vectors.isNotEmpty && queryVectors.isNotEmpty) {
           final queryVector = queryVectors.first;
           // Cosine similarity per chunk.
           final similarities = List<double>.generate(vectors.length, (i) {
