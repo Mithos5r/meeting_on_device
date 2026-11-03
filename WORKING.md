@@ -510,6 +510,20 @@ Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
 improvement in plan_de_accion.md.
 
+## Update - Hotfix: recording timer showed "00:06:410" (2026-11-03)
+User report: during the first recording the timer read 00:06:410 and the
+last segment kept growing second by second without making sense. Root
+cause — one character in recording_screen _formattedTime: the SECONDS field
+used the HOUR modulus (`_seconds % 3600` instead of `% 60`), so seconds
+never wrapped to 0-59; past the first minute the display showed raw
+accumulated seconds (410 = 6 min 50 s elapsed). Minutes (`% 3600 ~/ 60`)
+and hours (`~/ 3600`) were correct — only the seconds line was wrong, and
+it was the sole occurrence of the pattern in lib/ (meeting_session's
+durationLabel uses remainder(60) correctly, which is why meeting cards
+always showed correct durations). The HH:MM:SS shape with leading "00:"
+matches the active_recording mockup ("00:14:25") — kept as designed.
+Fix: `final secs = _seconds % 60;`
+
 ## Update - Embedder on first-run screen + brand glyph in appbar (2026-11-03)
 EmbeddingGemma 2 now appears on the FIRST model-download screen
 (download_check_screen) — previously it was only discoverable in the Models

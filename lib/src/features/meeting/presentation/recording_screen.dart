@@ -190,7 +190,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   String get _formattedTime {
     final hours = _seconds ~/ 3600;
     final minutes = (_seconds % 3600) ~/ 60;
-    final secs = _seconds % 3600;
+    final secs = _seconds % 60;
     return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
 
