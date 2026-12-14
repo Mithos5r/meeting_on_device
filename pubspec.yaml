@@ -39,7 +39,7 @@ dependencies:
   wakelock_plus: ^1.8.2
   flutter_foreground_task: ^11.0.3
   intl: ^0.20.3
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:
