@@ -94,8 +94,8 @@ temporary directory:
 
 | Check | Result |
 |---|---|
-| Commit count | 116 rewritten commits; `main` additionally contains only the documentation commits of this report and its clarifications. Dependabot PR branches are separate refs and never rewrite `main`. |
-| Authors/committers | `main` contains only `Mithos5r <46578341+Mithos5r@users.noreply.github.com>`; the Dependabot branch uses the expected `dependabot[bot]` identity |
+| Commit count | 116 rewritten commits, plus the documentation commits of this report, the merged Dependabot `actions/checkout` PR #1 and the lockfile/registrant cleanup commit. Dependabot PR branches never rewrite `main`. |
+| Authors/committers | `main`: `Mithos5r <46578341+Mithos5r@users.noreply.github.com>` plus one `dependabot[bot]` commit from the merged `actions/checkout` PR #1. |
 | Branch / remotes | `main`; one remote `origin` |
 | Removed paths in HEAD | Old root docs and `docs/resume.md` absent; all moved docs present under `docs/` |
 | Tracked lockfiles / generated files | None: `git ls-files` matches no `*.lock`, `*.g.dart` or plugin registrant. `flutter pub get` regenerates registrants locally and they stay ignored. |
@@ -104,7 +104,8 @@ temporary directory:
 | `gitleaks` full history | No leaks found |
 | `flutter pub get` | OK |
 | `flutter analyze --no-fatal-infos` | Exit 0 (23 pre-existing info-level Flutter SDK deprecation notices) |
-| `flutter build macos --debug` | OK — `meeting_on_device.app` built |
+| `flutter build macos --debug` | OK — `meeting_on_device.app` built without tracked registrants |
+| GitHub Actions CI on `main` | Success (manual dispatch run `49376514762`) |
 | GitHub README rendering | README returned as rendered HTML by the GitHub API |
 | Working tree after `pub get` | Clean (generated files ignored) |
 
@@ -116,6 +117,7 @@ Location: `~/Backups/meeting_on_device/`
 |---|---|
 | `meeting_on_device-20261214-pre-public.bundle` | Original history before any change (115 commits, old identity). |
 | `meeting_on_device-20261214-pre-rewrite.bundle` | Local history with the cleanup commit, before `filter-repo`. |
+| `meeting_on_device-20261214-pre-main-cleanup.bundle` | History before untracking the lockfile/registrants and renaming the branch to `main`. |
 | `README.working-copy.md` | Copy of the uncommitted internal README before replacement. |
 | `mailmap.txt`, `replacements.txt` | Inputs used by `git-filter-repo` (contain the old personal email — keep private). |
 
@@ -133,9 +135,10 @@ keeping them for 30 days is recommended.
 - Changing the bundle identifiers means an app previously installed locally
   under the old identifier will start with a fresh data container (previously
   stored meetings are not migrated automatically).
-- The stale Dependabot pub PRs created while `pubspec.lock` was tracked were
-  closed; `pub` version updates are now manual so the lockfile is not
-  reintroduced. GitHub Actions updates remain automated.
+- PR #1 (`actions/checkout`) was merged before the cleanup; the stale
+  Dependabot pub PRs created while `pubspec.lock` was tracked were closed and
+  their branches deleted. `pub` version updates are now manual so the lockfile
+  is not reintroduced; GitHub Actions updates remain automated.
 - Dependencies are not pinned by a lockfile: each clone/CI run resolves the
   latest versions compatible with `pubspec.yaml`. Pin versions explicitly in
   `pubspec.yaml` if stricter reproducibility is needed.
@@ -157,6 +160,10 @@ git log --format='%an <%ae> | %cn <%ce>' | sort -u
 # personal package/name fragment; this file intentionally does not repeat it.
 git log --all --name-only --pretty=format: | grep -i '<OLD_IDENTIFIER>' \
   && echo "FOUND" || echo "no old paths"
+
+# No lockfiles or generated registrants tracked
+git ls-files | grep -Ei '(^|/)([^/]*\.lock)$|generated_plugin|generated_plugins|GeneratedPluginRegistrant' \
+  && echo "FOUND" || echo "none"
 
 # No absolute home paths, personal mailbox domains or Google API keys.
 # The path pattern is split so this documentation does not match itself.
