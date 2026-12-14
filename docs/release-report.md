@@ -93,7 +93,7 @@ temporary directory:
 
 | Check | Result |
 |---|---|
-| Commit count | 120 on `master` (121 across all refs, including the single commit of Dependabot's `actions/checkout` PR branch): 116 rewritten commits plus the 4 documentation commits of this report and its clarifications |
+| Commit count | 116 rewritten commits; `master` additionally contains only the documentation commits of this report and its clarifications. Dependabot PR branches are separate refs and never rewrite `master`. |
 | Authors/committers | `master` contains only `Mithos5r <46578341+Mithos5r@users.noreply.github.com>`; the Dependabot branch uses the expected `dependabot[bot]` identity |
 | Branch / remotes | `master`; one remote `origin` |
 | Removed paths in HEAD | Old root docs and `docs/resume.md` absent; all moved docs present under `docs/` |
@@ -131,8 +131,9 @@ keeping them for 30 days is recommended.
 - Changing the bundle identifiers means an app previously installed locally
   under the old identifier will start with a fresh data container (previously
   stored meetings are not migrated automatically).
-- Dependabot opened a PR branch to bump `actions/checkout`; review it in the
-  repository UI.
+- Dependabot opened PRs to bump `actions/checkout` and several pub
+  dependencies; review them in the repository UI. They are bot-authored and
+  do not affect the `master` history.
 - Meeting data has no application-level encryption; protection relies on the
   OS sandbox and device encryption.
 
