@@ -441,7 +441,7 @@ usuario.)*
 ## Orden de ejecución
 
 **1 → 2 → 3 → 4 → 5 → 6 → 7** (la 3 antes que 4/5 porque notas y título
-tocan el modelo de datos). Cada fase = commits atómicos siguiendo WORKING.md:
+tocan el modelo de datos). Cada fase = commits atómicos siguiendo docs/agents.md:
 `dart format` + `flutter analyze` + build iOS simulator + build macOS.
 
 ## Reglas de trabajo (vigentes)
@@ -462,7 +462,7 @@ tocan el modelo de datos). Cada fase = commits atómicos siguiendo WORKING.md:
   micro de Gemini) aplanado sobre degradado `#004AC6→#2563EB`, splash
   `#FAF8FF` (icon-only, 4x), macOS con esquinas propias, Android adaptive
   calibrado al círculo 66dp + themed icon. Via `flutter_launcher_icons` +
-  `flutter_native_splash` (ver WORKING.md — incl. fix del AndroidManifest
+  `flutter_native_splash` (ver docs/agents.md — incl. fix del AndroidManifest
   inválido que esto destapó). Pendiente: verificación visual del usuario.
 - Research: whisper base int8 (~74 MB) en otros repos HF; evaluar más LLMs.
 - Tilde duplicada: pendiente verificar si es solo artefacto del simulador.

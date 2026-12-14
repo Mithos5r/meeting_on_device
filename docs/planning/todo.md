@@ -2,8 +2,8 @@
 
 ## Completed
 - [x] Project analysis and documentation review
-- [x] Create PLAN.md with implementation plan
-- [x] Create WORKING.md with work guidelines
+- [x] Create docs/planning/plan.md with implementation plan
+- [x] Create docs/agents.md with work guidelines
 - [x] Initialize git repository
 - [x] Update pubspec.yaml with required dependencies
 - [x] Create design system tokens (colors, typography, spacing, rounded, theme)
@@ -19,7 +19,7 @@
 - [x] Add error handling
 - [x] Add required permissions (Android manifest, iOS Info.plist)
 - [x] Whisper STT integration (flutter_edge_ai_speech, chunked transcription pipeline)
-- [x] Design docs aligned with canonical mockups (design_desc.md + DESIGN.md notes)
+- [x] Design docs aligned with canonical mockups (docs/design/old/design_desc.md + docs/design/DESIGN.md notes)
 - [x] Parse LLM analysis JSON (tolerant parser: summary/keyPoints/actionItems/speakerSegments)
 - [x] Language picker on RecordingScreen (Whisper codes, persisted, honest 'auto' labelling)
 - [x] UI alignment to mockups: tokens + radii + Inter font + all 8 components

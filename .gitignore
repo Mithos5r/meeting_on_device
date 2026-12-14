@@ -46,3 +46,26 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets and credentials (never commit)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*.gserviceaccount.json
+secrets/
+
+# Tooling / local state
+.fvm/
+.flutter-plugins
+.packages
+*.orig

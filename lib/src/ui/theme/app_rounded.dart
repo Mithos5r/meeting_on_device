@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Border radius tokens, aligned to the mockups' Tailwind scale
-/// (`docs/design/<screen>/code.html`): rounded 4 / md 6 / lg 8 / xl 12 /
+/// (`docs/design/old/<screen>/code.html`): rounded 4 / md 6 / lg 8 / xl 12 /
 /// 2xl 16 / 3xl 24 / full.
 class AppRounded {
   AppRounded._();

@@ -5,8 +5,8 @@ This is a Flutter project for a local AI meeting assistant that records, transcr
 
 ## Goal
 Build the complete application following the specifications in:
-- `docs/resume.md` - Project definition, architecture, packages
-- `docs/design/design_desc.md` - UI/UX specifications, components, screens  
+- `docs/architecture.md` - Project definition, architecture, packages
+- `docs/design/old/design_desc.md` - UI/UX specifications, components, screens  
 - `docs/design/DESIGN.md` - Complete design system (colors, typography, spacing, components)
 
 ## Implementation Plan
@@ -22,8 +22,8 @@ Build the complete application following the specifications in:
   - `wakelock_plus` (keep screen awake)
   - `flutter_edge_ai_speech` (STT) - check availability
   - Ensure compatibility with existing `flutter_edge_ai`, `flutter_edge_ai_litertlm`
-- [ ] **1.3 Create Documentation** - Create `WORKING.md` with work guidelines, update as needed
-- [ ] **1.4 Create TODO Tracking** - Create `TODO.md` to track progress
+- [ ] **1.3 Create Documentation** - Create `docs/agents.md` with work guidelines, update as needed
+- [ ] **1.4 Create TODO Tracking** - Create `docs/planning/todo.md` to track progress
 
 ### Phase 2: Design System Implementation
 Create design tokens in `lib/src/ui/theme/`:
@@ -35,7 +35,7 @@ Create design tokens in `lib/src/ui/theme/`:
 - [ ] **2.6** `theme.dart` - Barrel export file
 
 ### Phase 3: Reusable UI Components
-Create components in `lib/src/ui/components/` per design_desc.md:
+Create components in `lib/src/ui/components/` per docs/design/old/design_desc.md:
 - [ ] **3.1** `app_button.dart` - Primary (blue), Secondary (lilac outlined), Success (green) variants with loading state
 - [ ] **3.2** `privacy_badge.dart` - Pill-shaped "100% Offline & Private" with lock icon
 - [ ] **3.3** `model_download_card.dart` - Download status card with progress bar, size, status
@@ -76,7 +76,7 @@ Create components in `lib/src/ui/components/` per design_desc.md:
 4. Format code with `dart format` after changes
 5. Run `flutter analyze` after significant changes
 6. Commit after completing each logical unit/phase
-7. Update TODO.md and WORKING.md as progress is made
+7. Update docs/planning/todo.md and docs/agents.md as progress is made
 8. Use latest stable package versions when possible; flag conflicts
 
 ## Notes

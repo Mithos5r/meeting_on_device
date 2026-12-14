@@ -59,7 +59,7 @@ lib/
     │   │   ├── app_typography.dart  # Inter font configurations (display, headline, body, label weights & tracking)
     │   │   ├── app_spacing.dart     # Gutter, margin, and space scales (4px/8px modular scale)
     │   │   └── app_rounded.dart     # Radius tokens (sm, md, lg, xl, full)
-    │   └── components/              # Reusable UI Components (docs/design/ui_component_kit_design_catalog)
+    │   └── components/              # Reusable UI Components (docs/design/old/ui_component_kit_design_catalog)
     │       ├── app_button.dart
     │       ├── privacy_badge.dart
     │       ├── model_download_card.dart

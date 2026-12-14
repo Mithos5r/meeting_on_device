@@ -6,10 +6,10 @@ Local AI Meeting App - Flutter app for 100% offline meeting recording, transcrip
 ## Development Principles
 1. **Local-first**: All processing must happen on-device, no network calls for transcription/summarization
 2. **Follow the design system**: Use tokens from `lib/src/ui/theme/` consistently
-3. **Clean Architecture**: Follow the structure specified in docs/resume.md
+3. **Clean Architecture**: Follow the structure specified in docs/architecture.md
 4. **Code quality**: Always format and analyze after changes
 5. **Incremental commits**: Commit after each logical unit of work
-6. **Documentation**: Keep this file and TODO.md updated
+6. **Documentation**: Keep this file and docs/planning/todo.md updated
 
 ## Workflow
 1. Read relevant docs and existing code before starting
@@ -19,7 +19,7 @@ Local AI Meeting App - Flutter app for 100% offline meeting recording, transcrip
 5. Run `flutter analyze`
 6. Fix any issues
 7. Commit with descriptive message
-8. Update TODO.md and WORKING.md
+8. Update docs/planning/todo.md and docs/agents.md
 
 ## Commands
 ```bash
@@ -48,8 +48,8 @@ flutter run
 
 ## Design System Reference
 - Colors: See docs/design/DESIGN.md
-- Components: See docs/design/design_desc.md
-- Full structure: See docs/resume.md
+- Components: See docs/design/old/design_desc.md
+- Full structure: See docs/architecture.md
 
 ## Notes
 - Add notes here as we encounter issues or learn things
@@ -66,7 +66,7 @@ Whisper STT integrated end-to-end via flutter_edge_ai_speech 0.5.12:
 - Design note: model_download_check design says "Whisper Small int8 / 140 MB" but the configured model is Whisper Tiny / 151 MB — UI labels reflect the real model. Whisper base int8 (~142 MB) is the closer multilingual option if more accuracy is needed.
 
 ## Update - UI Alignment to Mockups (2026-10-29)
-Full visual pass: every screen now matches its canonical mockup (docs/design/<screen>/code.html — declared canonical over prose in design_desc.md/DESIGN.md):
+Full visual pass: every screen now matches its canonical mockup (docs/design/old/<screen>/code.html — declared canonical over prose in docs/design/old/design_desc.md and docs/design/DESIGN.md):
 - Tokens: AppRounded remapped to mockup Tailwind scale (xl=12, lg=8, md=6); AppColors gained the fixed variants; Inter bundled as assets (400/600/700)
 - All 8 components redesigned per ui_component_kit_design_catalog (+ PulsingDot, WaveformSparkline)
 - RecordingScreen: keep-awake banner, editable title, language pill (Whisper codes; 'auto' outputs English — honestly labelled), waveform card, Note/toast, lilac Pause + Stop controls
@@ -184,13 +184,13 @@ FractionallySizedBox(widthFactor: share) — a Row measures non-flex children
 with UNBOUNDED width, and widthFactor needs a bounded parent width. Fixed
 with Expanded(flex: share-per-mille) per speaker, which distributes the
 bounded width proportionally — the same percentage segments as the mockup
-(docs/design/meeting_details_and_q_a/code.html: 62%/38% bar). The other two
+(docs/design/old/meeting_details_and_q_a/code.html: 62%/38% bar). The other two
 FractionallySizedBox uses (download check, processing) sit inside a Stack
 (bounded) and are fine; scanned the detail for remaining
 widthFactor/infinity/IntrinsicWidth patterns — clean.
 
 ## Update - Plan de acción + Fase 1 bugs (2026-11-02)
-Created plan_de_accion.md (root) from the user's post-first-run feedback —
+Created docs/planning/action-plan.md (root) from the user's post-first-run feedback —
 7 phases: bugs, language E2E, per-meeting persistence, detail UX, live
 recording (real waveform + notes), Models overhaul (whisper base default,
 custom HF URLs with swap flow), Settings wipe-all. User decisions recorded
@@ -219,7 +219,7 @@ a spacing accent (´ ` ¨ ^ ~) when it lands immediately before a letter —
 exactly the "´ó" signature — leaving everything else untouched. Applied to
 the three free-text fields (Ask AI chat, Home search, title editing). Also:
 user archived the mockups under docs/design/old (historical reference);
-references in WORKING.md and plan_de_accion.md updated; the mixed commit was
+references in docs/agents.md and docs/planning/action-plan.md updated; the mixed commit was
 split (c95b753 move, 4dc8f6f fase 1).
 
 ## Update - Fase 2: language end-to-end + whisper base default (2026-11-02)
@@ -439,7 +439,7 @@ confirm: wipe → invalidate meetingProvider (reloads empty) →
 resetOnboarding() → context.go(privacyInfo) — the router redirect then
 enforces the fresh-install flow (privacy → download-check) because the
 flag is false and the models are gone.
-All 7 phases of plan_de_accion.md are now implemented; the tracking table
+All 7 phases of docs/planning/action-plan.md are now implemented; the tracking table
 was also cleaned of leftover duplicate rows.
 
 ## Update - Fase 7 hotfix: red screen after delete-all (2026-11-02)
@@ -508,7 +508,7 @@ analyzeMeeting() map-reduces when the transcript exceeds the budget:
 Short transcripts (≤ budget) keep the direct single call, unchanged.
 Known limit: ~12 sections (≈1 h of speech) fit the fusion; longer
 meetings clamp the tail — hierarchical compression noted as a future
-improvement in plan_de_accion.md.
+improvement in docs/planning/action-plan.md.
 
 ## Update - Hotfix: language-picker bottom sheet overflow (2026-11-03)
 User report: tapping "Transcription language" in Settings threw a RenderFlex
@@ -722,7 +722,7 @@ Antes de modificar CUALQUIER elemento visual (colores, layout, iconos, tipograf�
 
 ## Update - Phase 10 (2026-10-28)
 UI redesigned to match exact designs:
-- Reviewed docs/design/privacy_onboarding/code.html and docs/design/meetings_dashboard/code.html
+- Reviewed docs/design/old/privacy_onboarding/code.html and docs/design/old/meetings_dashboard/code.html
 - Redesigned PrivacyInfoScreen with hero shield, gradients, guarantee cards, hardware notice, strict isolation badge
 - Redesigned HomeScreen with header logo/badge, offline banner, search with filter, detailed meeting cards
 - Created onboarding storage and provider

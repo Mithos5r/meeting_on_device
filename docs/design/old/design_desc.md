@@ -1,6 +1,6 @@
 # UI/UX Specification — Local AI Meeting Assistant (meeting_on_device)
 
-> **Canonical visual source**: the mockup in each `docs/design/<screen>/` folder
+> **Canonical visual source**: the mockup in each `docs/design/old/<screen>/` folder
 > (`code.html` + `screen.png`) and the token spec in `docs/design/DESIGN.md`.
 > This document is a textual companion only — **when prose and mockups disagree,
 > the mockups win**. A mockup element that is only an empty placeholder (e.g. an

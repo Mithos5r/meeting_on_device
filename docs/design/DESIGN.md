@@ -130,7 +130,7 @@ spacing:
   space-xl: 2rem
 ---
 
-> **Canonical-source note**: the per-screen mockups (`docs/design/<screen>/code.html`)
+> **Canonical-source note**: the per-screen mockups (`docs/design/old/<screen>/code.html`)
 > are the canonical visual reference. Where this document's prose (e.g. the `rounded`
 > frontmatter scale: xl = 1.5 rem/24 px, or component specs like the 20 px meeting
 > card) disagrees with a mockup, **the mockup wins** — mockups use Tailwind's
