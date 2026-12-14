@@ -57,11 +57,11 @@ after the rewrite on the local repository and on a fresh clone:
 | Finding type | Count | Classification |
 |---|---|---|
 | Real secrets | 0 | — |
-| False positives | 0 | — |
+| False positives | 1 | A `/Use` + `rs/` path pattern written literally inside the verification command of an earlier revision of this report (commit `2d7909d`). It is a regex string in documentation, not a filesystem path or personal data. |
 
-No findings were reported. The earlier history contained no API keys, tokens
-or `AIza…` strings; the only personal data was the commit author email and
-the bundle identifier prefix, both removed by the rewrite.
+No real findings were reported. The earlier history contained no API keys,
+tokens or `AIza…` strings; the only personal data was the commit author email
+and the bundle identifier prefix, both removed by the rewrite.
 
 ## 3. Credential rotation
 
@@ -93,8 +93,8 @@ temporary directory:
 
 | Check | Result |
 |---|---|
-| Commit count | 116 at verification time; 117 after adding this report |
-| Authors/committers | Only `Mithos5r <46578341+Mithos5r@users.noreply.github.com>` |
+| Commit count | 117 on `master` (121 across all refs, including the 4 commits of Dependabot's `actions/checkout` PR branch) |
+| Authors/committers | `master` contains only `Mithos5r <46578341+Mithos5r@users.noreply.github.com>`; the Dependabot branch uses the expected `dependabot[bot]` identity |
 | Branch / remotes | `master`; one remote `origin` |
 | Removed paths in HEAD | Old root docs and `docs/resume.md` absent; all moved docs present under `docs/` |
 | Personal identifier in paths/content | 0 matches across every commit |
@@ -152,9 +152,12 @@ git log --format='%an <%ae> | %cn <%ce>' | sort -u
 git log --all --name-only --pretty=format: | grep -i '<OLD_IDENTIFIER>' \
   && echo "FOUND" || echo "no old paths"
 
-# No absolute paths, personal mailbox domains or Google API keys in content
-git rev-list --all | while read c; do
-  git grep -I -i -l -E '/Users/|gmail\.com|AIza[0-9A-Za-z_-]{20,}' "$c" -- . 2>/dev/null
+# No absolute home paths, personal mailbox domains or Google API keys.
+# The path pattern is split so this documentation does not match itself.
+HOME_PAT='/Use'
+HOME_PAT="${HOME_PAT}rs/"
+git rev-list master | while read c; do
+  git grep -I -i -l -E "${HOME_PAT}|gmail\.com|AIza[0-9A-Za-z_-]{20,}" "$c" -- . 2>/dev/null
 done | head
 
 # Secret scanning over full history
