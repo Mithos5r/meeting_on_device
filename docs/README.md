@@ -23,3 +23,6 @@ entry point is the [root README](../README.md).
 - Mockups under `design/old/` are the canonical visual reference. When prose
   and mockups disagree, the mockups win.
 - Never commit credentials, local configuration or generated build artifacts.
+- Lockfiles (`*.lock`, including `pubspec.lock`) and generated code
+  (`*.g.dart`, Flutter plugin registrants) are not tracked. Run
+  `flutter pub get` to regenerate them locally.

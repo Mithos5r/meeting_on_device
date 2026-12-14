@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the `master` branch. Only the latest revision is
+Security fixes are applied to the `main` branch. Only the latest revision is
 supported; older commits and builds are not maintained.
 
 ## Reporting a vulnerability
