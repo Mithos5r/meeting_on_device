@@ -24,7 +24,7 @@ dependencies:
   go_router: ^18.1.1
 
   # Audio recording
-  record: ^7.1.2
+  record: ^7.2.0
 
   # Storage
   path_provider: ^2.1.6
