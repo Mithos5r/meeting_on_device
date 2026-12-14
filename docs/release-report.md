@@ -93,7 +93,7 @@ temporary directory:
 
 | Check | Result |
 |---|---|
-| Commit count | 119 on `master` (123 across all refs, including the 4 commits of Dependabot's `actions/checkout` PR branch): 116 rewritten commits plus the 3 documentation commits of this report and its clarifications |
+| Commit count | 120 on `master` (121 across all refs, including the single commit of Dependabot's `actions/checkout` PR branch): 116 rewritten commits plus the 4 documentation commits of this report and its clarifications |
 | Authors/committers | `master` contains only `Mithos5r <46578341+Mithos5r@users.noreply.github.com>`; the Dependabot branch uses the expected `dependabot[bot]` identity |
 | Branch / remotes | `master`; one remote `origin` |
 | Removed paths in HEAD | Old root docs and `docs/resume.md` absent; all moved docs present under `docs/` |
